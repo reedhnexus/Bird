@@ -23,3 +23,14 @@ The build script checks the target OS to embed the Windows icon from a Linux hos
 
 ## Credits
 Derived from Polyfrost and contributors' OneLauncher / OneClient, GPL-3.0-only. See LICENSE, ATTRIBUTION.md and UPSTREAM-README.md. Bird is an independent modification, unaffiliated with Mojang, Microsoft or Polyfrost.
+
+
+## Windows builds
+
+The Windows build remains a native Rust application. Run `Build-Bird.cmd` on Windows with Rust 1.97+, the MSVC C++ Build Tools, and WiX Toolset v3.14.1 installed. The script compiles the Rust executable and uses `cargo-packager` to create both Windows installer formats:
+
+- `dist/Bird.exe` — standalone Rust application
+- `dist/Bird-Setup.exe` — NSIS setup installer
+- `dist/Bird.msi` — WiX Windows Installer package
+
+The GitHub Actions workflow `.github/workflows/bird-windows.yml` performs the same build on a Windows runner and uploads all three files as the `Bird-Client-Windows-x64` artifact.
