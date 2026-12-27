@@ -42,17 +42,14 @@ if errorlevel 1 exit /b 1
 
 set "FOUND_SETUP="
 set "FOUND_MSI="
-if not exist "target\release\bundle" (
- echo cargo-packager did not create target\release\bundle.
- exit /b 1
-)
-
-for /r "target\release\bundle" %%F in (*.exe) do (
+rem cargo-packager 0.11.8 writes Windows packages directly under target\release.
+rem Search recursively so this also works if a later version uses a bundle subfolder.
+for /r "target\release" %%F in (*-setup.exe) do (
  copy /Y "%%F" "dist\Bird-Setup.exe" >nul
  if errorlevel 1 exit /b 1
  set "FOUND_SETUP=1"
 )
-for /r "target\release\bundle" %%F in (*.msi) do (
+for /r "target\release" %%F in (*.msi) do (
  copy /Y "%%F" "dist\Bird.msi" >nul
  if errorlevel 1 exit /b 1
  set "FOUND_MSI=1"
