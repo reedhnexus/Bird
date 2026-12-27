@@ -28,16 +28,16 @@ if errorlevel 1 (
 )
 
 set SQLX_OFFLINE=true
-cargo build --locked --release --bin oneclient_app
+cargo build --locked --release --bin birdclient_app
 if errorlevel 1 exit /b 1
 
 if exist dist rmdir /s /q dist
 mkdir dist
-copy /Y "target\release\oneclient_app.exe" "dist\Bird.exe" >nul
+copy /Y "target\release\birdclient_app.exe" "dist\Bird.exe" >nul
 if errorlevel 1 exit /b 1
 
 rem Package the same native Rust executable into both Windows installer formats.
-cargo packager --release -p oneclient_app --formats nsis,wix
+cargo packager --release -p birdclient_app --formats nsis,wix
 if errorlevel 1 exit /b 1
 
 set "FOUND_SETUP="

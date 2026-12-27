@@ -20,21 +20,21 @@ version = "2.16.1"
 
 [workspace.dependencies]
 # core
-oneclient_auth = {path = "./packages/oneclient_auth"}
-oneclient_cli = {path = "./packages/oneclient_cli"}
-oneclient_cluster = {path = "./packages/oneclient_cluster"}
-oneclient_common = {path = "./packages/oneclient_common"}
-oneclient_content = {path = "./packages/oneclient_content"}
-oneclient_core = {path = "./packages/oneclient_core"}
-oneclient_db = {path = "./packages/oneclient_db"}
-oneclient_discord = {path = "./packages/oneclient_discord"}
-oneclient_events = {path = "./packages/oneclient_events"}
-oneclient_java = {path = "./packages/oneclient_java"}
-oneclient_macro = {path = "./packages/oneclient_macro"}
-oneclient_mc = {path = "./packages/oneclient_mc"}
-oneclient_net = {path = "./packages/oneclient_net"}
-oneclient_polyplus = {path = "./packages/oneclient_polyplus"}
-oneclient_protocol = {path = "./packages/oneclient_protocol"}
+birdclient_auth = {path = "./packages/birdclient_auth"}
+birdclient_cli = {path = "./packages/birdclient_cli"}
+birdclient_cluster = {path = "./packages/birdclient_cluster"}
+birdclient_common = {path = "./packages/birdclient_common"}
+birdclient_content = {path = "./packages/birdclient_content"}
+birdclient_core = {path = "./packages/birdclient_core"}
+birdclient_db = {path = "./packages/birdclient_db"}
+birdclient_discord = {path = "./packages/birdclient_discord"}
+birdclient_events = {path = "./packages/birdclient_events"}
+birdclient_java = {path = "./packages/birdclient_java"}
+birdclient_macro = {path = "./packages/birdclient_macro"}
+birdclient_mc = {path = "./packages/birdclient_mc"}
+birdclient_net = {path = "./packages/birdclient_net"}
+birdclient_polyplus = {path = "./packages/birdclient_polyplus"}
+birdclient_protocol = {path = "./packages/birdclient_protocol"}
 polyio = {path = "./packages/polyio"}
 
 # core (extra)
