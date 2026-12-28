@@ -33,63 +33,6 @@ use birdclient_mc::{
     game_files_missing, get_loader_version, resolve_minecraft_version,
 };
 
-/// (Minecraft version prefix, BirdConfig, BirdPlus)
-const BIRD_MODS: &[(&str, &[u8], &[u8])] = &[
-    (
-        "1.21.11",
-        include_bytes!("../../assets/birdconfig-1.21.11.jar"),
-        include_bytes!("../../assets/birdplus-1.21.11.jar"),
-    ),
-    (
-        "26.4",
-        include_bytes!("../../assets/birdconfig-26.4.jar"),
-        include_bytes!("../../assets/birdplus-26.4.jar"),
-    ),
-];
-
-fn bird_mods_for(mc_version: &str) -> Option<(&'static [u8], &'static [u8])> {
-    BIRD_MODS
-        .iter()
-        .find(|(line, _, _)| {
-            mc_version
-                .strip_prefix(line)
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
-        })
-        .map(|(_, config, plus)| (*config, *plus))
-}
-
-/// Swaps in BirdConfig, and BirdPlus where an enabled PolyPlus is installed.
-async fn install_bird_mods(mods_dir: &Path, config: &[u8], plus: &[u8]) -> anyhow::Result<()> {
-    tokio::fs::create_dir_all(mods_dir).await?;
-
-    let mut has_plus = false;
-    let mut entries = tokio::fs::read_dir(mods_dir).await?;
-    while let Some(entry) = entries.next_entry().await? {
-        let path = entry.path();
-        if !path.is_file()
-            || !path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("jar"))
-        {
-            continue;
-        }
-
-        let Some(mod_id) = birdclient_content::packages::local_manifest::read_jar_mod_id(&path).await
-        else {
-            continue;
-        };
-        let is_plus = mod_id.id.eq_ignore_ascii_case("polyplus");
-        if is_plus || mod_id.id.eq_ignore_ascii_case("oneconfig") {
-            has_plus |= is_plus;
-            tokio::fs::remove_file(&path).await?;
-        }
-    }
-
-    tokio::fs::write(mods_dir.join("birdconfig.jar"), config).await?;
-    if has_plus {
-        tokio::fs::write(mods_dir.join("birdplus.jar"), plus).await?;
-    }
-    Ok(())
-}
-
 pub fn is_running(state: &LauncherState, cluster_id: i64) -> bool {
     state.games.is_running(cluster_id)
 }
@@ -590,26 +533,6 @@ async fn start(
         }
     }
 
-    // Bird ships rebranded builds for some Fabric versions. Swap them in by mod id
-    // just before launch, so downloaded copies cannot load beside them.
-    if cluster.mc_loader == GameLoader::Fabric
-        && let Some((config, plus)) = bird_mods_for(&birdclient_common::version::normalize_mc_version_input(
-            &cluster.mc_version,
-        ))
-    {
-        let mods_dir = if mods_in_cluster {
-            cluster.dir()?.join("mods")
-        } else {
-            cwd.join("mods")
-        };
-        if let Err(err) = install_bird_mods(&mods_dir, config, plus).await {
-            tracing::error!(cluster_id, error = %err, "could not install the Bird mods; refusing to launch");
-            return Err(crate::LauncherError::Minecraft(format!(
-                "could not install the Bird mods: {err}"
-            )));
-        }
-    }
-
     if !dedicated {
         crate::game::link_cluster_logs(&cluster, &cwd).await;
     }
@@ -722,8 +645,6 @@ async fn start(
         format!("-XX:ErrorFile={}%p.log", error_file.replace('%', "%%")),
     );
 
-    drop(launch_slot);
-
     if let Some(reason) = run_hook(profile.hook_pre.as_deref(), &cwd).await {
         events
             .notify("Pre-launch command failed")
@@ -731,6 +652,32 @@ async fn start(
             .error()
             .send();
     }
+
+    // Check the actual Fabric directory after bundle updates and user hooks.
+    if cluster.kind == birdclient_cluster::ClusterKind::BirdClient {
+        let version = birdclient_common::version::normalize_mc_version_input(&cluster.mc_version);
+        let pair = super::bird_mods::bird_mods_for(&version)
+            .filter(|_| cluster.mc_loader == GameLoader::Fabric)
+            .ok_or_else(|| crate::LauncherError::Minecraft(
+                "Bird requires a Fabric Bird profile for Minecraft 1.21.11 or 26.4.x. Select a supported version in instance settings.".into()
+            ))?;
+        if [Some(custom_args.as_str()), extra_jvm_arg].into_iter().flatten().any(|args| {
+            args.contains("fabric.modsFolder") || args.contains("fabric.addMods")
+        }) {
+            return Err(crate::LauncherError::Minecraft(
+                "Remove fabric.modsFolder and fabric.addMods from the instance JVM arguments so Bird can verify the active mods.".into()
+            ));
+        }
+        let active = if mods_in_cluster { mods_dir } else { cwd.join("mods") };
+        super::bird_mods::install(&active, pair).await.map_err(|err| {
+            crate::LauncherError::Minecraft(format!(
+                "Bird launch stopped: {err:#}\n1. Close Minecraft. In the instance Mods tab disable PolyPlus and OneConfig.\n2. Open {} and move remaining original or conflicting JARs out of mods. Keep BirdPlus and BirdConfig.\n3. Check folder write permissions and press Play again.",
+                active.display()
+            ))
+        })?;
+    }
+
+    drop(launch_slot);
 
     tracing::info!(
         cluster_id,
@@ -780,7 +727,7 @@ async fn start(
         None => cluster.mc_loader.to_string(),
     };
     let header = format!(
-        "OneClient {} ({})\nOS: {} {}\nGame Version: {}\nGame Loader: {loader}\nJava: {} ({java_name})\nPWD: {}\nCommand: {}\n\n",
+        "Bird {} ({})\nOS: {} {}\nGame Version: {}\nGame Loader: {loader}\nJava: {} ({java_name})\nPWD: {}\nCommand: {}\n\n",
         env!("CARGO_PKG_VERSION"),
         if cfg!(debug_assertions) {
             "debug"

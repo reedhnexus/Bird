@@ -537,7 +537,7 @@ async fn add_polyplus(actions: &Actions, invite_id: i32) -> bool {
         )
         .await?
         .found()
-        .ok_or_else(|| anyhow::anyhow!("no Poly+ version fits this cluster"))?;
+        .ok_or_else(|| anyhow::anyhow!("no BirdPlus version fits this cluster"))?;
 
         let install = birdclient_core::install::install_package(
             &state,
@@ -574,7 +574,7 @@ async fn add_polyplus(actions: &Actions, invite_id: i32) -> bool {
             installed
         }
         Err(err) => {
-            tracing::error!("could not add Poly+ for a world invite: {err:#}");
+            tracing::error!("could not add BirdPlus for a world invite: {err:#}");
             actions
                 .notify(t("birdclient.components.invite_join.polyplus_failed"))
                 .body(t("birdclient.components.invite_join.polyplus_failed_body"))

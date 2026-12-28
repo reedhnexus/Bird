@@ -154,7 +154,6 @@ impl SentryExclusion for LauncherError {
 
 impl SentryExclusion for birdclient_polyplus::PlusError {
     fn is_sentry_excluded(&self) -> bool {
-        use birdclient_auth::AuthError;
         use birdclient_polyplus::PlusError;
 
         match self {
@@ -166,7 +165,6 @@ impl SentryExclusion for birdclient_polyplus::PlusError {
                     | PlusError::OfflineAccount
                     | PlusError::ConsentRequired
                     | PlusError::NotConnected
-                    | PlusError::Auth(AuthError::OfflineRequiresMicrosoft)
             ),
         }
     }
@@ -304,13 +302,11 @@ mod tests {
 
     #[test]
     fn signed_out_and_offline_chat_states_stay_out_of_sentry() {
-        use birdclient_auth::AuthError;
         use birdclient_polyplus::PlusError;
 
         assert!(PlusError::NoAccount.is_sentry_excluded());
         assert!(PlusError::OfflineAccount.is_sentry_excluded());
         assert!(PlusError::NotConnected.is_sentry_excluded());
-        assert!(PlusError::Auth(AuthError::OfflineRequiresMicrosoft).is_sentry_excluded());
         assert!(!PlusError::Client("boom".into()).is_sentry_excluded());
     }
 }

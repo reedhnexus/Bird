@@ -482,10 +482,6 @@ impl AuthService {
             Err(err) => return Err(err),
         };
 
-        if account.is_offline() && !self.has_microsoft_account().await {
-            return Err(AuthError::OfflineRequiresMicrosoft);
-        }
-
         Ok(account)
     }
 
@@ -508,6 +504,20 @@ mod tests {
     fn service(events: EventBus) -> AuthService {
         let net = RequestClient::new(NetConfig::default()).expect("net client");
         AuthService::with_store(CredentialsStore::default(), net, events)
+    }
+
+    #[tokio::test]
+    async fn first_offline_profile_launches_without_microsoft() {
+        let (events, _rx) = EventBus::channel();
+        let service = service(events);
+        let mut store = service.store().await;
+        let profile = store.add_offline_account("reedh".into()).unwrap();
+        store.default_user = Some(profile.id);
+        drop(store);
+        let launched = service.default_account_for_launch().await.unwrap().unwrap();
+        assert_eq!(launched.id, profile.id);
+        assert!(launched.is_offline());
+        assert!(launched.access_token.is_empty());
     }
 
     /// Registers a login the way `begin_microsoft_login` does minus the device
