@@ -542,31 +542,11 @@ uniform float2 iResolution;
 half4 main(float2 fragCoord) {
     float2 uv = fragCoord / iResolution;
 
-    float2 center = float2(0.80, 0.45);
-    float2 distVec = uv - center;
-
-    float2 dir = normalize(distVec + float2(0.00001));
-
-    float leftScale = 1.8;
-    float rightScale = 4.5;
-    float scaleX = mix(leftScale, rightScale, smoothstep(-1.0, 1.0, dir.x));
-
-    float topScale = 2.2;
-    float bottomScale = 2.2;
-    float scaleY = mix(topScale, bottomScale, smoothstep(-1.0, 1.0, dir.y));
-
-    distVec.x *= scaleX;
-    distVec.y *= scaleY;
-
-    float dist = length(distVec);
-
-    float vignette = smoothstep(0.0, 1.2, dist);
-    vignette = pow(vignette, 1.3);
-
-    float maxDarkness = 0.8;
-    float alpha = vignette * maxDarkness;
-
-    return half4(0.0, 0.0, 0.0, alpha);
+    float2 delta = (uv - float2(0.5, 0.42)) * float2(1.25, 1.0);
+    float edges = smoothstep(0.22, 0.82, length(delta));
+    float base = smoothstep(0.55, 1.0, uv.y);
+    float alpha = 0.09 + 0.40 * edges + 0.37 * base;
+    return half4(half3(0.024, 0.044, 0.09) * alpha, alpha);
 }
 "#;
 

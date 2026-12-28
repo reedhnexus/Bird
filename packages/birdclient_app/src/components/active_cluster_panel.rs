@@ -71,6 +71,8 @@ impl Component for ActiveClusterPanel {
                 .child(
                     label()
                         .text(t("birdclient.components.active_cluster_panel.empty"))
+                        .width(Size::fill())
+                        .text_align(TextAlign::Center)
                         .font_size(text_size(24.))
                         .color(colors::fg_secondary()),
                 )
@@ -99,12 +101,13 @@ impl Component for ActiveClusterPanel {
             .vertical()
             .width(Size::fill())
             .main_align(Alignment::Center)
-            .cross_align(Alignment::Start)
+            .cross_align(Alignment::Center)
             .offset_x(slide_x)
             .opacity(p)
             .child(
                 label()
                     .text(title)
+                    .text_align(TextAlign::Center)
                     .width(Size::fill())
                     .max_lines(1)
                     .text_overflow(TextOverflow::Ellipsis)
@@ -116,6 +119,7 @@ impl Component for ActiveClusterPanel {
             .child(
                 label()
                     .text(subtitle)
+                    .text_align(TextAlign::Center)
                     .font_size(text_size(16.))
                     .font_weight(FontWeight::SEMI_BOLD)
                     .color(colors::fg_secondary()),
@@ -123,7 +127,7 @@ impl Component for ActiveClusterPanel {
             .child(
                 rect()
                     .horizontal()
-                    .spacing(8.)
+                    .spacing(12.)
                     .cross_align(Alignment::Center)
                     .margin(Gaps::new(16., 0., 0., 0.))
                     .child(launch_button(
@@ -147,23 +151,24 @@ fn launch_button(
     let (label, enabled) = state;
     Button::new()
         .primary()
-        .medium()
+        .large()
         .font_size(text_size(16.))
         .font_weight(FontWeight::SEMI_BOLD)
         .enabled(enabled)
         .map(tooltip.filter(|_| !enabled), Button::tooltip)
-        .padding(Gaps::new_symmetric(10., 32.))
+        .padding(Gaps::new_symmetric(12., 44.))
         .on_press(move |_| {
             if enabled {
                 dispatch.launch_cluster(cluster_id);
             }
         })
+        .child(Icon::new(IconType::Play).size(20.))
         .text(label)
 }
 
 fn cluster_settings_button(cluster_id: i64) -> impl IntoElement {
     Button::new()
-        .ghost()
+        .secondary()
         .icon()
         .foreground(colors::fg_primary())
         .tooltip(t("birdclient.components.active_cluster_panel.settings"))

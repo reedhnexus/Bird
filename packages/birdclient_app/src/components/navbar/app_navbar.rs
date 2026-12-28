@@ -130,7 +130,7 @@ struct NavbarLogo {
 
 impl Component for NavbarLogo {
     fn render(&self) -> impl IntoElement {
-        theme::wordmark(214., 44., primary_color(self.over_art))
+        theme::wordmark(150., 32., primary_color(self.over_art))
     }
 }
 
@@ -239,7 +239,7 @@ impl Component for NavLink {
         };
 
         let background = if active {
-            theme::colors::ghost_overlay()
+            theme::colors::brand().with_a(33)
         } else if hovering() || focused().is_focused() {
             theme::colors::ghost_overlay_hover()
         } else {
@@ -252,12 +252,12 @@ impl Component for NavLink {
             .cross_align(Alignment::Center)
             .height(Size::px(36.))
             .width(Size::px(nav_label.len() as f32 * 10. + 34.))
-            .corner_radius(rounded(10.))
+            .corner_radius(rounded(18.))
             .background(background)
             .maybe(active, |el| {
                 el.border(
                     Border::new()
-                        .fill(theme::colors::component_border())
+                        .fill(theme::colors::brand().with_a(100))
                         .width(1.)
                         .alignment(BorderAlignment::Inner),
                 )

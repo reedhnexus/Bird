@@ -21,7 +21,7 @@ use crate::theme::{colors, rounded, text_size};
 use crate::ui::{border_all, border_all_color};
 use crate::utils::sort_clusters_for_home;
 
-const ROW_HEIGHT_PX: f32 = 208.0;
+const ROW_HEIGHT_PX: f32 = 164.0;
 const CARD_GAP_PX: f32 = 24.0;
 const MORE_TILE_WIDTH_PX: f32 = 96.0;
 const MIN_CARD_WIDTH_PX: f32 = 300.0;
@@ -33,7 +33,7 @@ const INTRO_ITEMS: usize = 6;
 const MODPACK_ICON_PX: f32 = 72.0;
 const MODPACK_ICON_EDGE: u32 = 192;
 const MODPACK_BLUR: f32 = 4.0;
-const MODPACK_TINT: Color = Color::from_argb(40, 21, 28, 34);
+const MODPACK_TINT: Color = Color::from_argb(65, 9, 16, 32);
 const MODPACK_TITLE_INSET: f32 = 8.0;
 const MODPACK_TITLE_LEFT: f32 = 10.5;
 const MARQUEE_DELAY: Duration = Duration::from_millis(200);
@@ -202,7 +202,7 @@ impl Component for ClusterCard {
                     .width(Size::fill())
                     .height(Size::fill())
                     .position(Position::new_absolute())
-                    .corner_radius(rounded(12.))
+                    .corner_radius(rounded(16.))
                     .overflow(Overflow::Clip)
                     .border(
                         if active || focused {
@@ -290,8 +290,8 @@ impl Component for ClusterCard {
                                     .background(
                                         LinearGradient::new()
                                             .angle(0.0)
-                                            .stop((Color::from_argb(0, 25, 25, 25), 24.519))
-                                            .stop((Color::from_af32rgb(0.75, 17, 17, 21), 65.)),
+                                            .stop((Color::from_argb(0, 9, 16, 32), 12.))
+                                            .stop((Color::from_af32rgb(0.90, 7, 12, 24), 88.)),
                                     )
                                     .child(if modpack {
                                         MarqueeTitle {
@@ -310,7 +310,7 @@ impl Component for ClusterCard {
                                     .position(Position::new_absolute())
                                     .layer(Layer::Relative(7))
                                     .background(if *hovering.read() {
-                                        Color::from_af32rgb(0.2, 0, 0, 0)
+                                        Color::from_af32rgb(0.08, 118, 199, 255)
                                     } else {
                                         Color::TRANSPARENT
                                     }),

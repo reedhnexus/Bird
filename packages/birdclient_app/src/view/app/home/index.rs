@@ -339,6 +339,13 @@ fn sync_pass(mut pass_all: State<bool>, pos: f32, vh: f32) {
     }
 }
 
+fn edition_rule() -> impl IntoElement {
+    rect()
+        .width(Size::px(32.))
+        .height(Size::px(2.))
+        .background(theme::colors::brand())
+}
+
 fn home_page(show: bool) -> Element {
     rect()
         .vertical()
@@ -346,7 +353,7 @@ fn home_page(show: bool) -> Element {
         .height(Size::percent(50.))
         .content(Content::Flex)
         .overflow(Overflow::Clip)
-        .padding(theme::HOME_PADDING_PX)
+        .padding(Gaps::new_symmetric(24., theme::HOME_PADDING_PX))
         .main_align(Alignment::Center)
         .maybe(show, |page| {
             page.child(
@@ -354,23 +361,33 @@ fn home_page(show: bool) -> Element {
                     .vertical()
                     .width(Size::fill())
                     .height(Size::flex(1.0))
+                    .cross_align(Alignment::Center)
                     .main_align(Alignment::Center)
                     .child(
                         rect()
                             .vertical()
                             .width(Size::fill())
-                            .max_width(Size::px(470.))
-                            .padding(Gaps::new_all(24.))
-                            .corner_radius(theme::rounded(24.))
-                            .background(theme::colors::card())
-                            .border(crate::ui::border_all_color(1., theme::colors::component_border()))
+                            .max_width(Size::px(520.))
+                            .cross_align(Alignment::Center)
+                            .padding(Gaps::new_symmetric(22., 28.))
+                            .corner_radius(theme::rounded(18.))
+                            .background(theme::colors::page_elevated().with_a(224))
+                            .border(crate::ui::border_all_color(1., theme::colors::fg_primary().with_a(45)))
                             .spacing(6.)
                             .child(
-                                label()
-                                    .text("MINECRAFT  /  JAVA EDITION")
-                                    .font_size(theme::text_size(12.))
-                                    .font_weight(FontWeight::SEMI_BOLD)
-                                    .color(theme::colors::brand()),
+                                rect()
+                                    .horizontal()
+                                    .cross_align(Alignment::Center)
+                                    .spacing(12.)
+                                    .child(edition_rule())
+                                    .child(
+                                        label()
+                                            .text("MINECRAFT   /   JAVA EDITION")
+                                            .font_size(theme::text_size(12.))
+                                            .font_weight(FontWeight::SEMI_BOLD)
+                                            .color(theme::colors::fg_primary()),
+                                    )
+                                    .child(edition_rule()),
                             )
                             .child(ActiveClusterPanel),
                     ),

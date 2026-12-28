@@ -2,13 +2,13 @@
   "name": "Bird Dark",
   "colors": {
     "light": false,
-    "page": "#11171C",
-    "page_elevated": "#151C22",
-    "card": "#1A2229",
-    "component": "#1A2229",
-    "border": "#FFFFFF1A",
-    "text": "#D5DBFF",
-    "text_secondary": "#757883",
-    "accent": "#2B4BFF"
+    "page": "#0B101B",
+    "page_elevated": "#101827",
+    "card": "#162135",
+    "component": "#1C2940",
+    "border": "#A9C8FF30",
+    "text": "#F2F7FF",
+    "text_secondary": "#A8BAD2",
+    "accent": "#58DEB2"
   }
 }
