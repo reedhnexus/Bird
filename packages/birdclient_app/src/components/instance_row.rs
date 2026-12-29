@@ -91,11 +91,11 @@ impl Component for InstanceRow {
         let on_press = self.on_press.clone();
 
         let background = if selected {
-            colors::brand().with_a(36)
+            colors::brand().with_a(24)
         } else if hovered {
             colors::component_bg_hover()
         } else {
-            colors::component_bg()
+            colors::card()
         };
 
         let border_color = if selected || focused {
@@ -111,7 +111,7 @@ impl Component for InstanceRow {
             .horizontal()
             .width(Size::fill())
             .height(Size::px(ROW_HEIGHT_PX))
-            .padding(Gaps::new(0., 14., 0., 8.))
+            .padding(Gaps::new(0., 16., 0., 12.))
             .spacing(14.)
             .cross_align(Alignment::Center)
             .content(Content::Flex)

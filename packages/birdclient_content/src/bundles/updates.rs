@@ -178,7 +178,7 @@ pub async fn check_bundle_updates(
     }
     let loader = GameLoader::from_repr(cluster.mc_loader as u8).unwrap_or(GameLoader::Fabric);
     let archives = bundles
-        .archives_for(ctx, &cluster.mc_version, loader)
+        .profile_archives(ctx, &cluster, loader)
         .await?;
     follow_version_move(&cluster, &archives, ctx).await?;
     let overrides = bundle_dao::list_overrides(&ctx.db, cluster_id).await?;
@@ -799,7 +799,7 @@ pub async fn apply_bundle_updates_with(
     let cluster = PackageStore::get_cluster(cluster_id, ctx).await?;
     let loader = GameLoader::from_repr(cluster.mc_loader as u8).unwrap_or(GameLoader::Fabric);
     let archives = &bundles
-        .archives_for(ctx, &cluster.mc_version, loader)
+        .profile_archives(ctx, &cluster, loader)
         .await?;
     follow_version_move(&cluster, archives, ctx).await?;
     // Must run first
@@ -1030,7 +1030,7 @@ pub async fn apply_bundle_updates_with(
     {
         let cluster = PackageStore::get_cluster(cluster_id, ctx).await?;
         let loader = GameLoader::from_repr(cluster.mc_loader as u8).unwrap_or(GameLoader::Fabric);
-        if let Ok(archives) = bundles.archives_for(ctx, &cluster.mc_version, loader).await {
+        if let Ok(archives) = bundles.profile_archives(ctx, &cluster, loader).await {
             let accepted = accepted_bundles(cluster_id, ctx).await?;
             for archive in archives.iter().filter(|a| takes_bundle(a, &accepted)) {
                 if let Err(err) = overrides::sync_bundle_overrides(
@@ -1213,7 +1213,7 @@ async fn sync_cluster_loader_version_from_bundles(
     let bundle_packages = bundle_dao::list_bundle_tracked(&ctx.db, cluster_id).await?;
     let all_linked = PackageStore::list_linked_artifacts(cluster_id, ctx).await?;
     let archives = bundles
-        .archives_for(ctx, &cluster.mc_version, loader)
+        .profile_archives(ctx, &cluster, loader)
         .await?;
 
     let (managed_keys, _) = installed_bundle_keys(ctx, &all_linked).await?;
@@ -1289,7 +1289,7 @@ pub async fn get_bundles_with_update_status(
         all_linked.iter().map(|a| (a.hash.clone(), a)).collect();
 
     let archives = bundles
-        .archives_for(ctx, &cluster.mc_version, loader)
+        .profile_archives(ctx, &cluster, loader)
         .await?;
     let external_ids = external_ids_by_sha1(&archives);
 

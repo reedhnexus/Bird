@@ -583,13 +583,15 @@ fn section(title: &str, caption: &str, grid: Element) -> Element {
 pub(crate) fn section_header(title: &str, caption: &str) -> Element {
     rect()
         .horizontal()
+        .child(rect().width(Size::px(4.)).height(Size::px(18.))
+            .corner_radius(rounded(2.)).background(colors::brand()))
         .cross_align(Alignment::Center)
         .spacing(10.)
         .child(
             label()
                 .text(title.to_string())
-                .font_size(text_size(14.))
-                .font_weight(FontWeight::MEDIUM)
+                .font_size(text_size(17.))
+                .font_weight(FontWeight::SEMI_BOLD)
                 .color(colors::fg_primary()),
         )
         .child(

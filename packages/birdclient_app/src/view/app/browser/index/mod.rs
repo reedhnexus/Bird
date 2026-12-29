@@ -454,7 +454,7 @@ impl Component for BrowserBody {
             .width(Size::fill())
             .height(Size::fill())
             .overflow(Overflow::Clip)
-            .padding(Gaps::new(0., 40., 40., 40.))
+            .padding(Gaps::new(12., 32., 24., 32.))
             .spacing(18.)
             .child(header(
                 &package_type,
@@ -498,7 +498,7 @@ impl Component for BrowserBody {
                     .horizontal()
                     .width(Size::fill())
                     .height(Size::flex(1.0))
-                    .spacing(24.)
+                    .spacing(18.)
                     .child(
                         rect()
                             .vertical()

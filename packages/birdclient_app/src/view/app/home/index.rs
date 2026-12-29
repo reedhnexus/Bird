@@ -191,7 +191,12 @@ impl Component for Home {
             .overflow(Overflow::Clip)
             .on_sized(move |event: Event<SizedEventData>| {
                 let area = event.data().area;
-                stack_area.set_if_modified([area.min_x(), area.min_y(), area.max_x(), area.max_y()]);
+                stack_area.set_if_modified([
+                    area.min_x(),
+                    area.min_y(),
+                    area.max_x(),
+                    area.max_y(),
+                ]);
                 let height = area.height();
                 if (height - *viewport_h.peek()).abs() > 0.5 {
                     viewport_h.set(height);
@@ -216,7 +221,8 @@ impl Component for Home {
                     node.role() != AccessibilityRole::Window
                         && node.bounds().is_some_and(|b| {
                             let (cx, cy) = ((b.x0 + b.x1) / 2., (b.y0 + b.y1) / 2.);
-                            (x0 as f64..x1 as f64).contains(&cx) && (y0 as f64..y1 as f64).contains(&cy)
+                            (x0 as f64..x1 as f64).contains(&cx)
+                                && (y0 as f64..y1 as f64).contains(&cy)
                         })
                 };
                 match e.key {
@@ -339,66 +345,54 @@ fn sync_pass(mut pass_all: State<bool>, pos: f32, vh: f32) {
     }
 }
 
-fn edition_rule() -> impl IntoElement {
-    rect()
-        .width(Size::px(32.))
-        .height(Size::px(2.))
-        .background(theme::colors::brand())
+#[derive(PartialEq)]
+struct SocialPreview;
+
+impl Component for SocialPreview {
+    fn render(&self) -> impl IntoElement {
+        use crate::hooks::{settled_or_loading, use_current_account, try_default_account, use_dispatch};
+        let account = try_default_account(&use_current_account());
+        let query = crate::components::use_friends(account.as_ref().map(|a| a.id).unwrap_or_default());
+        let friends = settled_or_loading(&query);
+        let dispatch = use_dispatch();
+        let mut column = rect().vertical().spacing(9.).width(Size::px(195.)).overflow(Overflow::Clip)
+            .cursor(CursorIcon::Pointer).on_press(move |_| dispatch.toggle_social())
+            .child(label().text("Friends").font_weight(FontWeight::BOLD).font_size(theme::text_size(16.))
+                .color(theme::colors::fg_primary()));
+        if let Some(mut list) = friends.filter(|v| !v.is_empty()) {
+            list.sort_by_key(|f| !f.online);
+            for friend in list.into_iter().take(3) {
+                column = column.child(rect().horizontal().cross_align(Alignment::Center).spacing(8.)
+                    .child(crate::components::Avatar::new(friend.player.to_string()).width(Size::px(26.)).height(Size::px(26.)))
+                    .child(label().text(friend.name).font_size(theme::text_size(13.)).color(if friend.online {
+                        theme::colors::brand()
+                    } else {theme::colors::fg_secondary()})));
+            }
+        } else {
+            column = column.child(label().text("Open social panel").font_size(theme::text_size(13.)).color(theme::colors::brand()));
+        }
+        column
+    }
 }
 
 fn home_page(show: bool) -> Element {
-    rect()
-        .vertical()
-        .width(Size::fill())
-        .height(Size::percent(50.))
-        .content(Content::Flex)
-        .overflow(Overflow::Clip)
-        .padding(Gaps::new_symmetric(24., theme::HOME_PADDING_PX))
-        .main_align(Alignment::Center)
-        .maybe(show, |page| {
-            page.child(
-                rect()
-                    .vertical()
-                    .width(Size::fill())
-                    .height(Size::flex(1.0))
-                    .cross_align(Alignment::Center)
-                    .main_align(Alignment::Center)
-                    .child(
-                        rect()
-                            .vertical()
-                            .width(Size::fill())
-                            .max_width(Size::px(520.))
-                            .cross_align(Alignment::Center)
-                            .padding(Gaps::new_symmetric(22., 28.))
-                            .corner_radius(theme::rounded(18.))
-                            .background(theme::colors::page_elevated().with_a(224))
-                            .border(crate::ui::border_all_color(1., theme::colors::fg_primary().with_a(45)))
-                            .spacing(6.)
-                            .child(
-                                rect()
-                                    .horizontal()
-                                    .cross_align(Alignment::Center)
-                                    .spacing(12.)
-                                    .child(edition_rule())
-                                    .child(
-                                        label()
-                                            .text("MINECRAFT   /   JAVA EDITION")
-                                            .font_size(theme::text_size(12.))
-                                            .font_weight(FontWeight::SEMI_BOLD)
-                                            .color(theme::colors::fg_primary()),
-                                    )
-                                    .child(edition_rule()),
-                            )
-                            .child(ActiveClusterPanel),
-                    ),
-            )
-            .child(RecentsRow)
-        })
-        .into_element()
+    rect().vertical().width(Size::fill()).height(Size::percent(50.)).content(Content::Flex)
+        .overflow(Overflow::Clip).maybe(show, |page| {
+            page.child(rect().vertical().width(Size::fill()).height(Size::flex(1.))
+                .padding(Gaps::new_symmetric(10., theme::HOME_PADDING_PX))
+                .main_align(Alignment::Center).cross_align(Alignment::Center)
+                .child(rect().vertical().width(Size::fill()).max_width(Size::px(560.))
+                    .cross_align(Alignment::Center).child(ActiveClusterPanel)))
+            .child(rect().horizontal().content(Content::Flex).width(Size::fill())
+                .background(theme::colors::page()).padding(Gaps::new_symmetric(18.,24.)).spacing(24.)
+                .child(rect().vertical().width(Size::flex(1.)).spacing(12.).overflow(Overflow::Clip)
+                    .child(label().text("Recent instances").font_size(theme::text_size(16.))
+                        .font_weight(FontWeight::BOLD).color(theme::colors::fg_primary()))
+                    .child(RecentsRow))
+                .child(SocialPreview))
+        }).into_element()
 }
 
-/// Transparent: the shell's page backdrop (art fading into the page color at the top,
-/// same as on the standalone versions route) fades in behind it as it scrolls up
 fn versions_page(show: bool) -> Element {
     rect()
         .vertical()

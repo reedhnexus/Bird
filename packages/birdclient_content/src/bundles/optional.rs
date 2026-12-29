@@ -35,7 +35,7 @@ pub async fn pending_optional_mods(
     let cluster = PackageStore::get_cluster(cluster_id, ctx).await?;
     let loader = GameLoader::from_repr(cluster.mc_loader as u8).unwrap_or(GameLoader::Fabric);
     let archives = bundles
-        .archives_for(ctx, &cluster.mc_version, loader)
+        .profile_archives(ctx, &cluster, loader)
         .await?;
     let overrides = bundle_dao::list_overrides(&ctx.db, cluster_id).await?;
 

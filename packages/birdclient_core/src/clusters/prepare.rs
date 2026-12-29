@@ -116,6 +116,9 @@ pub async fn prepare_cluster(
         .set_stage(cluster_id, ClusterStage::Ready)
         .await?;
     tracing::debug!(cluster_id, "cluster stage set to Ready");
+    if let Err(err) = crate::game::bird_mods::provision(state, &cluster).await {
+        tracing::warn!(cluster_id = cluster.id, %err, "Bird installation deferred to Play");
+    }
     Ok(cluster)
 }
 

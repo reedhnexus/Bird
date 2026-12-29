@@ -1298,7 +1298,7 @@ impl Component for WardrobeBody {
             .height(Size::fill())
             .horizontal()
             .main_align(Alignment::Center)
-            .padding(Gaps::new(8., 40., 32., 40.))
+            .padding(Gaps::new(12., 32., 24., 32.))
             .opacity(reveal.get().value())
             .child(
                 rect()
@@ -1312,6 +1312,10 @@ impl Component for WardrobeBody {
                             .horizontal()
                             .width(Size::fill())
                             .content(Content::Flex)
+                            .padding(Gaps::new_symmetric(10., 16.))
+                            .corner_radius(crate::theme::rounded(14.))
+                            .background(colors::page_elevated())
+                            .border(crate::ui::border_all_color(1., colors::component_border()))
                             .cross_align(Alignment::Center)
                             .child(
                                 label()

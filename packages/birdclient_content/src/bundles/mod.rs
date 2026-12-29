@@ -38,3 +38,33 @@ pub use updates::{
     check_bundle_updates, cluster_has_bundle_content, get_bundles_with_update_status,
     prefetch_bundle_updates,
 };
+
+// Only profiles with a verified replacement may omit upstream dependencies.
+pub fn bird_pair_supported(version: &str, loader: birdclient_common::domain::GameLoader) -> bool {
+    use birdclient_common::domain::GameLoader::*;
+    match loader {
+        Ornithe => version == "1.8.9",
+        Fabric => matches!(version, "1.21.1"|"1.21.11"|"26.1.2"|"26.2"|"26.3"|"26.4")
+            || version.strip_prefix("26.4.").is_some_and(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit())),
+        _ => false,
+    }
+}
+
+pub fn bird_component(value: &str) -> bool {
+    let name = value.rsplit(['/', '\\']).next().unwrap_or(value).to_ascii_lowercase();
+    matches!(name.as_str(), "iw9mzi4a" | "aibbivmj") ||
+        ["oneconfig","polyplus","birdconfig","birdplus","bird config","bird plus"].iter().any(|prefix| {
+            name.strip_prefix(prefix).is_some_and(|tail| {
+                let tail = tail.strip_suffix(".disabled").unwrap_or(tail);
+                tail.is_empty() || tail == ".jar" || (tail.ends_with(".jar") &&
+                    tail.strip_prefix(['-', '_', ' ']).is_some_and(|s| s.starts_with(|c:char| c.is_ascii_digit()) || s.starts_with("fabric-") || s.starts_with("ornithe-")))
+            })
+        })
+}
+
+pub fn bird_dependency(path: &str) -> bool {
+    let lower = path.rsplit(['/', '\\']).next().unwrap_or(path).to_ascii_lowercase();
+    let stem = lower.split(['-', '+', '.']).next().unwrap_or_default();
+    matches!(stem, "polycompose"|"polyhitbox"|"polycrosshair"|"polynametag"|"polytime"|"polytype"|"polysprint"|"polyweather"|"polyblur"|"polydium"|"polyzoom"|"overflowanimations"|"overflowparticles"|"particles"|"particlesmod"|"particle_core"|"oneconfigloader")
+        || lower.starts_with("fabric-api-") || lower.starts_with("fabric-language-kotlin-")
+}

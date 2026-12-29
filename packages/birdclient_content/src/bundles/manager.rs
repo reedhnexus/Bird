@@ -108,6 +108,49 @@ impl BundlesManager {
         self.catalog_revision.load(Ordering::Acquire)
     }
 
+    /// Repair a single profile without waiting for every other game's archives
+    /// to download. Never delist other versions or overwrite newer catalog rows.
+    pub async fn ensure_profile(&self, ctx: &ContentCtx, version: &str, loader: GameLoader) -> ContentResult<()> {
+        let _syncing = self.syncing.lock().await;
+        let live = self.manifest.read().await.clone();
+        let snapshot: RemoteBundleManifest = serde_json::from_str(include_str!("stable-snapshot.json"))
+            .map_err(|e| ContentError::InvalidData { reason: e.to_string() })?;
+        let current = self.list_for(ctx, version, loader).await?;
+        let entries = if live.versions.contains_key(version) {
+            live.remote_paths()
+        } else if current.is_empty() && !ctx.net.config().nightly_bundles {
+            snapshot.remote_paths()
+        } else {
+            return Ok(());
+        };
+        let root = paths::bundles_dir()?;
+        polyio::create_dir_all(&root.join("bundles")).await?;
+        let mut failed = Vec::new();
+        for entry in entries.iter().filter(|e| e.mc_version == version && GameLoader::from_str(&e.loader).ok() == Some(loader)) {
+            if let Some(existing) = current.iter().find(|r| r.remote_path == entry.remote_path)
+                && birdclient_net::matches_on_disk(&existing.path, &entry.sha1).await {
+                continue;
+            }
+            let archive = archive_file_name(entry, &entries);
+            let staged = match Self::stage_bundle(entry, &archive, ctx, &root).await {
+                Ok(staged) => staged,
+                Err(err) => {
+                    tracing::warn!(archive, %err, "Could not recover built-in mod bundle");
+                    failed.push(archive);
+                    continue;
+                }
+            };
+            let _catalog = self.catalog.write().await;
+            Self::publish_bundle(&staged, ctx).await?;
+            self.archive_cache.write().await.clear();
+            self.catalog_revision.fetch_add(1, Ordering::Release);
+        }
+        if !failed.is_empty() {
+            return Err(ContentError::InvalidData {reason: format!("Missing bundles for {version}: {}", failed.join(", "))});
+        }
+        Ok(())
+    }
+
     #[tracing::instrument(skip_all)]
     pub async fn sync(self: &Arc<Self>, ctx: &ContentCtx) -> ContentResult<bool> {
         let synced = self.sync_catalog(ctx).await;
@@ -224,7 +267,7 @@ impl BundlesManager {
     }
 
     #[tracing::instrument(level = "debug", skip(self, ctx))]
-    pub async fn archives_for(
+    async fn raw_archives_for(
         &self,
         ctx: &ContentCtx,
         mc_version: &str,
@@ -620,5 +663,30 @@ mod tests {
 
         let unknown = bundles.download_meta(&cluster("1.8.9")).await;
         assert_eq!(unknown.dependent_on, None);
+    }
+}
+
+impl BundlesManager {
+    pub async fn profile_archives(&self, ctx: &ContentCtx, cluster: &ClusterRow, loader: GameLoader) -> ContentResult<Vec<BundleArchive>> {
+        self.archives_for(ctx, &cluster.mc_version, loader).await
+    }
+
+    pub async fn archives_for(&self, ctx: &ContentCtx, version: &str, loader: GameLoader) -> ContentResult<Vec<BundleArchive>> {
+        let mut archives = self.raw_archives_for(ctx, version, loader).await?;
+        if super::bird_pair_supported(version.trim(), loader) {
+            for archive in &mut archives {
+                let manifest = &mut archive.manifest;
+                // Do not turn optional worlds, overrides or texture packs into required files.
+                for file in &mut manifest.files {
+                    if file.content_type() == birdclient_common::domain::ContentType::Mod {
+                        file.enabled = true;
+                    }
+                }
+                archive.manifest.files.retain(|f| {
+                    !super::bird_component(&f.kind.package_id()) && !super::bird_component(&f.path)
+                });
+            }
+        }
+        Ok(archives)
     }
 }

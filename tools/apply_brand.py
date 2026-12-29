@@ -8,17 +8,15 @@ import json
 
 tools = Path(__file__).resolve().parent
 assets = tools.parent / 'packages/birdclient_core/assets'
-art = {'assets/polyplus/startup/'+p.name:p.read_bytes() for p in (tools/'brand').glob('*.png')}
-art['assets/polyplus/brand/oneclient.svg'] = (tools/'brand/oneclient.svg').read_bytes()
-if len(art) != 7:
-    raise SystemExit('Extract all files in tools/brand before running this update.')
+from brand_assets import replacements
 
 def apply(path):
     with TemporaryDirectory(dir=path.parent) as tmp:
         output = Path(tmp)/path.name
         with ZipFile(path) as src:
-            if json.loads(src.read("fabric.mod.json")).get("id") != "polyplus":
+            if json.loads(src.read("fabric.mod.json")).get("id") != ("polyplus" if path.name.startswith("birdplus-") else "oneconfig"):
                 raise SystemExit("Not a BirdPlus bundle: " + str(path))
+            art = replacements(src)
             if not art.keys() <= set(src.namelist()):
                 raise SystemExit('Unexpected BirdPlus version: '+str(path))
             if all(src.read(n)==d for n,d in art.items()):
@@ -50,5 +48,7 @@ def bundles(folder):
 
 
 if __name__ == "__main__":
-    for jar in bundles(assets):
+    from restore_inputs import restore
+    restore(assets)
+    for jar in bundles(assets) + sorted(assets.glob("birdconfig-*.jar")):
         apply(jar)

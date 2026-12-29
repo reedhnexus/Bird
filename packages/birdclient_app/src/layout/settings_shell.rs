@@ -224,8 +224,8 @@ impl Component for SettingsShell {
             .width(Size::fill())
             .height(Size::fill())
             .overflow(Overflow::Clip)
-            .padding(Gaps::new(0., 40., 40., 32.))
-            .spacing(40.)
+            .padding(Gaps::new(12., 32., 24., 24.))
+            .spacing(24.)
             .child(sidebar(active, changelog_unread))
             .child(
                 rect()
@@ -434,7 +434,10 @@ fn sidebar(active: SettingsTab, changelog_unread: bool) -> impl IntoElement {
         .min_width(Size::px(SIDEBAR_WIDTH_PX))
         .height(Size::fill())
         .overflow(Overflow::Clip)
-        .padding(Gaps::new(16., 0., 0., 0.))
+        .padding(Gaps::new_all(12.))
+        .corner_radius(rounded(16.))
+        .background(colors::page_elevated())
+        .border(crate::ui::border_all_color(1., colors::component_border()))
         .content(Content::Flex)
         .child(
             ScrollArea::new()
@@ -449,7 +452,7 @@ fn sidebar(active: SettingsTab, changelog_unread: bool) -> impl IntoElement {
                         .child(
                             rect().padding(Gaps::new(0., 0., 2., 6.)).child(
                                 label()
-                                    .text(group.label)
+                                    .text(group.label).letter_spacing(1.)
                                     .font_size(text_size(11.))
                                     .font_weight(FontWeight::MEDIUM)
                                     .color(colors::fg_secondary()),
@@ -579,7 +582,7 @@ impl Component for SidebarItem {
         let route = tab.route();
 
         let background = if active {
-            colors::page_elevated()
+            colors::brand().with_a(30)
         } else if *hovering.read() {
             colors::ghost_overlay()
         } else {
@@ -619,7 +622,7 @@ impl Component for SidebarItem {
             );
         }
 
-        el.child(Icon::new(tab.icon()).size(18.).color(colors::fg_primary()))
+        el.child(Icon::new(tab.icon()).size(18.).color(if active { colors::brand() } else { colors::fg_secondary() }))
             .child(
                 rect()
                     .horizontal()

@@ -139,7 +139,7 @@ pub async fn pending_bundle_choices(
     };
     let loader = GameLoader::from_repr(cluster.mc_loader as u8).unwrap_or(GameLoader::Fabric);
     let archives = bundles
-        .archives_for(ctx, &cluster.mc_version, loader)
+        .profile_archives(ctx, &cluster, loader)
         .await?;
     follow_version_move(&cluster, &archives, ctx).await?;
     let decided: std::collections::HashSet<String> =
@@ -523,7 +523,7 @@ pub async fn install_bundle(
     })?;
 
     let archives = bundles
-        .archives_for(ctx, &cluster.mc_version, loader)
+        .profile_archives(ctx, &cluster, loader)
         .await?;
     let archive = archives
         .iter()
@@ -1018,7 +1018,7 @@ pub async fn hidden_bundle_hashes(
     };
 
     let tracked = bundle_dao::list_bundle_tracked(&ctx.db, cluster_id).await?;
-    let archives = match bundles.archives_for(ctx, &cluster.mc_version, loader).await {
+    let archives = match bundles.profile_archives(ctx, &cluster, loader).await {
         Ok(archives) => archives,
         Err(err) => {
             tracing::warn!(cluster_id, error = %err, "cannot read the bundle catalog, so every bundle file counts as hidden");
@@ -1110,6 +1110,9 @@ pub async fn install_enabled_bundle_files(
     // reinstall everything
     let present = PresentContent::load_without(cluster_id, &outdated, ctx).await?;
 
+    let profile = PackageStore::get_cluster(cluster_id, ctx).await?;
+    let all_mods = GameLoader::from_repr(profile.mc_loader as u8)
+        .is_some_and(|loader| super::bird_pair_supported(profile.mc_version.trim(), loader));
     let to_install: Vec<BundleFile> = archive
         .manifest
         .files
@@ -1120,7 +1123,7 @@ pub async fn install_enabled_bundle_files(
                 file,
                 find_override(&overrides, &bundle_name, &package_id)
                     .or_else(|| find_user_suppression(&suppressors, &package_id)),
-                taken,
+                taken || (all_mods && file.content_type() == birdclient_common::domain::ContentType::Mod),
             ) && find_user_suppression(&overrides, &package_id) != Some(OverrideType::Removed)
                 && !present.contains(file)
         })
@@ -1359,7 +1362,7 @@ pub async fn enabled_bundle_bytes(
     })?;
 
     let archives = bundles
-        .archives_for(ctx, &cluster.mc_version, loader)
+        .profile_archives(ctx, &cluster, loader)
         .await?;
     let overrides = bundle_dao::list_overrides(&ctx.db, cluster_id).await?;
     let suppressors =
@@ -1583,7 +1586,7 @@ pub async fn enabled_bundle_projects(
     })?;
 
     let archives = bundles
-        .archives_for(ctx, &cluster.mc_version, loader)
+        .profile_archives(ctx, &cluster, loader)
         .await?;
     let overrides = bundle_dao::list_overrides(&ctx.db, cluster_id).await?;
     let suppressors =
@@ -1642,7 +1645,7 @@ pub async fn install_cluster_bundles(
     })?;
 
     let mut archives = bundles
-        .archives_for(ctx, &cluster.mc_version, loader)
+        .profile_archives(ctx, &cluster, loader)
         .await?;
     if archives.is_empty() {
         archives = bundles
@@ -1666,6 +1669,17 @@ pub async fn install_cluster_bundles(
         deadline => deadline,
     };
     let accepted = accepted_bundles(cluster_id, ctx).await?;
+    let managed = super::bird_pair_supported(cluster.mc_version.trim(), loader);
+    if managed {
+        for archive in &mut archives {
+            archive.manifest.files.retain(|f| !super::bird_component(&f.kind.package_id()) && !super::bird_component(&f.path));
+            for f in &archive.manifest.files {
+                if super::bird_dependency(&f.path) {
+                    clear_suppressing_overrides(cluster_id, &f.kind.package_id(), ctx).await?;
+                }
+            }
+        }
+    }
     let meta = bundles.download_meta(&cluster).await;
     for archive in &archives {
         let taken = takes_bundle(archive, &accepted);

@@ -21,8 +21,8 @@ use crate::theme::{colors, rounded, text_size};
 use crate::ui::{border_all, border_all_color};
 use crate::utils::sort_clusters_for_home;
 
-const ROW_HEIGHT_PX: f32 = 164.0;
-const CARD_GAP_PX: f32 = 24.0;
+const ROW_HEIGHT_PX: f32 = 128.0;
+const CARD_GAP_PX: f32 = 16.0;
 const MORE_TILE_WIDTH_PX: f32 = 96.0;
 const MIN_CARD_WIDTH_PX: f32 = 300.0;
 const MAX_CARD_WIDTH_PX: f32 = 480.0;
@@ -30,7 +30,7 @@ const CARD_MS: u64 = 460;
 const STAGGER_MS: u64 = 85;
 const CARD_RISE_PX: f32 = 48.0;
 const INTRO_ITEMS: usize = 6;
-const MODPACK_ICON_PX: f32 = 72.0;
+const MODPACK_ICON_PX: f32 = 50.0;
 const MODPACK_ICON_EDGE: u32 = 192;
 const MODPACK_BLUR: f32 = 4.0;
 const MODPACK_TINT: Color = Color::from_argb(65, 9, 16, 32);
@@ -55,7 +55,7 @@ impl Component for RecentsRow {
         let sorted: Vec<Cluster> = sort_clusters_for_home(clusters);
 
         let slots =
-            recent_card_slots_for_width(root_size.read().width - theme::HOME_PADDING_PX * 2.);
+            recent_card_slots_for_width(root_size.read().width - 363.);
 
         // Budget off cluster count not slot count an offset-only change makes the layout
         // engine reuse a card's cached area freezing survivors at pre-resize widths
@@ -202,7 +202,7 @@ impl Component for ClusterCard {
                     .width(Size::fill())
                     .height(Size::fill())
                     .position(Position::new_absolute())
-                    .corner_radius(rounded(16.))
+                    .corner_radius(rounded(12.))
                     .overflow(Overflow::Clip)
                     .border(
                         if active || focused {
@@ -282,7 +282,7 @@ impl Component for ClusterCard {
                                     .padding(if modpack {
                                         Gaps::new(12., MODPACK_TITLE_INSET, 12., MODPACK_TITLE_LEFT)
                                     } else {
-                                        Gaps::new_symmetric(12., 24.)
+                                        Gaps::new_symmetric(12., 16.)
                                     })
                                     .main_align(Alignment::End)
                                     .cross_align(Alignment::Start)
@@ -291,7 +291,7 @@ impl Component for ClusterCard {
                                         LinearGradient::new()
                                             .angle(0.0)
                                             .stop((Color::from_argb(0, 9, 16, 32), 12.))
-                                            .stop((Color::from_af32rgb(0.90, 7, 12, 24), 88.)),
+                                            .stop((Color::from_af32rgb(0.94, 6, 26, 68), 88.)),
                                     )
                                     .child(if modpack {
                                         MarqueeTitle {

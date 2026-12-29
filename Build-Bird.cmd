@@ -27,6 +27,15 @@ if errorlevel 1 (
  if errorlevel 1 exit /b 1
 )
 
+echo Applying Bird Client artwork to all bundled versions...
+where py >nul 2>&1
+if errorlevel 1 (
+ python tools\apply_brand.py
+) else (
+ py -3 tools\apply_brand.py
+)
+if errorlevel 1 exit /b 1
+
 set SQLX_OFFLINE=true
 cargo build --locked --release --bin birdclient_app
 if errorlevel 1 exit /b 1

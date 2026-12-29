@@ -116,7 +116,11 @@ impl Component for AppShell {
                 rect()
                     .width(Size::fill())
                     .height(Size::fill())
-                    .child(AnimatedRouter::<Route>::new(AnimatedAppOutlet)),
+                    .horizontal()
+                    .content(Content::Flex)
+                    .child(crate::components::NavigationRail)
+                    .child(rect().width(Size::flex(1.)).height(Size::fill()).overflow(Overflow::Clip)
+                        .child(AnimatedRouter::<Route>::new(AnimatedAppOutlet))),
             )
             .child(FileDropOverlay {
                 hovering: drop_hovering,
@@ -542,11 +546,10 @@ uniform float2 iResolution;
 half4 main(float2 fragCoord) {
     float2 uv = fragCoord / iResolution;
 
-    float2 delta = (uv - float2(0.5, 0.42)) * float2(1.25, 1.0);
-    float edges = smoothstep(0.22, 0.82, length(delta));
-    float base = smoothstep(0.55, 1.0, uv.y);
-    float alpha = 0.09 + 0.40 * edges + 0.37 * base;
-    return half4(half3(0.024, 0.044, 0.09) * alpha, alpha);
+    float left = 1.0 - smoothstep(0.03, 0.85, uv.x);
+    float floorShade = smoothstep(0.38, 0.92, uv.y);
+    float alpha = 0.05 + 0.76 * left + 0.14 * floorShade;
+    return half4(half3(0.022, 0.095, 0.235) * alpha, alpha);
 }
 "#;
 

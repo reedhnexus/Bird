@@ -199,7 +199,13 @@ impl Component for Startup {
             .vertical()
             .spacing(14.)
             .child(crate::theme::bird_icon(108.))
-            .child(crate::theme::wordmark(150., 52., colors::fg_primary()))
+            .child(
+                label()
+                    .text("Bird Client")
+                    .font_size(text_size(42.))
+                    .font_weight(FontWeight::BOLD)
+                    .color(colors::fg_primary()),
+            )
             .child(
                 label()
                     .text(t("birdclient.startup.tagline"))

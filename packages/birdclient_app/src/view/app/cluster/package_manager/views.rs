@@ -550,6 +550,7 @@ pub(super) fn toolbar_bar(
         .padding(Gaps::new_symmetric(8., 12.))
         .corner_radius(top_corners)
         .background(colors::page_elevated())
+        .border(crate::ui::border_all_color(1., colors::component_border()))
         .on_sized(move |event: Event<SizedEventData>| {
             let next = event.data().area.width();
             if (*toolbar_width.peek() - next).abs() > 0.5 {

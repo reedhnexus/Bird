@@ -46,7 +46,7 @@ impl Component for ClusterOverview {
                         rect()
                             .vertical()
                             .width(Size::fill())
-                            .spacing(24.)
+                            .spacing(18.)
                             .child(overview_header(&cluster.name))
                             .child(body),
                     ),
@@ -62,7 +62,7 @@ fn overview_header(name: &str) -> Element {
         .child(
             label()
                 .text(t("birdclient.cluster.overview.title"))
-                .font_size(text_size(20.))
+                .font_size(text_size(23.))
                 .font_weight(FontWeight::SEMI_BOLD)
                 .color(colors::fg_primary()),
         )

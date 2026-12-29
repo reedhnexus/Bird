@@ -15,7 +15,7 @@ pub(super) struct CategorySidebar {
 impl Component for CategorySidebar {
     fn render(&self) -> impl IntoElement {
         let selected = self.selected;
-        let list = rect().vertical().width(Size::fill()).spacing(1.).children(
+        let list = rect().vertical().width(Size::fill()).spacing(4.).children(
             self.categories.clone().into_iter().map(move |cat| {
                 let is_selected = selected.read().contains(&cat);
                 let mut selected = selected;
@@ -45,7 +45,11 @@ impl Component for CategorySidebar {
             .vertical()
             .width(Size::fill())
             .height(Size::flex(1.0))
-            .spacing(8.)
+            .padding(Gaps::new_all(10.))
+            .background(colors::page_elevated())
+            .corner_radius(rounded(14.))
+            .border(border_all_color(1., colors::component_border()))
+            .spacing(12.)
             .child(
                 label()
                     .text(t("birdclient.browser.index.categories"))
@@ -102,7 +106,7 @@ impl Component for CategoryRow {
             .padding(Gaps::new_symmetric(0., 10.))
             .corner_radius(rounded(8.))
             .maybe(selected, |el| {
-                el.background(colors::brand().with_a(40))
+                el.background(colors::brand().with_a(28))
                     .border(border_all_color(1., colors::brand().with_a(115)))
             })
             .maybe(!selected && hovered, |el| {

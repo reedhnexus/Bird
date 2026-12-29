@@ -1379,6 +1379,7 @@ pub async fn sync_cluster_mods(state: &LauncherState, cluster_id: i64) -> bool {
     };
     let added: Vec<&str> = on_disk
         .iter()
+        .filter(|(name, _)| !super::bird_mods::manages_pair(&cluster) || !super::bird_mods::reserved(name))
         .filter(|(name, hash)| {
             !linked
                 .iter()
@@ -1479,6 +1480,9 @@ async fn sync_mods_folder(
     let mut replaced: Vec<(String, String, String)> = Vec::new();
 
     for (name, hash) in &on_disk {
+        if super::bird_mods::manages_pair(cluster) && super::bird_mods::reserved(name) {
+            continue;
+        }
         let relative = manifest::entry_path(ContentType::Mod.folder_name(), name);
         let materialized = previous
             .entries
@@ -1565,7 +1569,14 @@ async fn sync_mods_folder(
             None => Default::default(),
         }
     };
-    let removed = spare_hidden_libraries(services, bundles, cluster, &dir, removed).await;
+    let mut removed = spare_hidden_libraries(services, bundles, cluster, &dir, removed).await;
+    let mut renamed = renamed;
+    if super::bird_mods::manages_pair(cluster) {
+        for changes in [&mut removed, &mut renamed] {
+            changes.retain(|(name, _)| !birdclient_content::bundles::bird_dependency(name)
+                && !birdclient_content::bundles::bird_component(name));
+        }
+    }
     let disabled = disable_removed(
         services,
         cluster,
@@ -1969,7 +1980,7 @@ async fn desired_linked(
     wanted: &[ContentType],
     parked_in: Option<&Path>,
 ) -> LauncherResult<Vec<Desired>> {
-    let (linked, disabled): (Vec<_>, Vec<_>) =
+    let (linked, mut disabled): (Vec<_>, Vec<_>) =
         PackageStore::list_linked_artifacts(cluster.id, &services.content())
             .await?
             .into_iter()
@@ -1981,7 +1992,19 @@ async fn desired_linked(
         .collect();
     let mut desired = Vec::with_capacity(linked.len());
 
+    // Bird's verified pair is installed after hooks. Do not link a second
+    // copy from the upstream bundle into the same directory on every launch.
+    let managed = super::bird_mods::manages_pair(cluster);
+    if managed {
+        disabled.retain(|link| !birdclient_content::bundles::bird_component(&link.cluster_file_name)
+            && !link.project_id.as_deref().is_some_and(birdclient_content::bundles::bird_component));
+    }
     for link in linked {
+        if managed && link.content_type == ContentType::Mod
+            && (matches!(link.project_id.as_deref(), Some("Iw9mZi4a" | "AibBIVmj"))
+                || birdclient_content::bundles::bird_component(&link.cluster_file_name)) {
+            continue;
+        }
         if !wanted.contains(&link.content_type) {
             continue;
         }
@@ -3108,7 +3131,7 @@ async fn import_from_dir(
         if name.starts_with('.') || !has_content_extension(content_type, name) {
             continue;
         }
-        if known.contains(name) {
+        if known.contains(name) || (content_type == ContentType::Mod && super::bird_mods::manages_pair(cluster) && super::bird_mods::reserved(name)) {
             continue;
         }
 

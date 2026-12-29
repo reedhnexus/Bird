@@ -1,7 +1,7 @@
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
-use discord_rich_presence::activity::{Activity, Assets, Button, Timestamps};
+use discord_rich_presence::activity::{Activity, Button, Timestamps};
 use discord_rich_presence::{DiscordIpc, DiscordIpcClient};
 
 use birdclient_common::constants::DISCORD_CLIENT_ID;
@@ -10,7 +10,6 @@ const RECONNECT_BACKOFF: Duration = Duration::from_secs(60);
 
 const IDLE_POLL: Duration = Duration::from_secs(3600);
 
-const LARGE_IMAGE: &str = "oneclient";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RpcStrings {
@@ -103,7 +102,7 @@ struct Worker {
 impl Worker {
     fn new(enabled: bool) -> Self {
         Self {
-            client: DiscordIpcClient::new(DISCORD_CLIENT_ID),
+            client: DiscordIpcClient::new(option_env!("BIRD_DISCORD_APP_ID").unwrap_or(DISCORD_CLIENT_ID)),
             enabled,
             connected: false,
             ever_connected: false,
@@ -192,14 +191,10 @@ impl Worker {
         };
 
         let activity = Activity::new()
+            .name("Bird Client")
             .details(details)
             .state(&state)
             .timestamps(Timestamps::new().start(self.presence_since))
-            .assets(
-                Assets::new()
-                    .large_image(LARGE_IMAGE)
-                    .large_text("Bird Client"),
-            )
             .buttons(vec![Button::new(
                 self.strings.website_button.as_str(),
                 "https://polyfrost.org/",

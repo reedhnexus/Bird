@@ -302,14 +302,29 @@ pub async fn launch_token(account: &MinecraftAccount) -> Option<String> {
         return None;
     }
 
-    match tokio::time::timeout(HANDOFF_TIMEOUT, token_for(account, None)).await {
-        Ok(Ok(token)) => Some(token),
-        Ok(Err(err)) => {
-            tracing::debug!("[plus] no token to hand to the game: {err}");
-            None
+    // A slow session renewal can hold the token cache during game startup.
+    // Retry transport failures once, never a rejected login or declined consent.
+    for attempt in 0..2 {
+        if plus_blocked() {
+            return None;
         }
-        Err(_) => None,
+        let transient = match tokio::time::timeout(HANDOFF_TIMEOUT, token_for(account, None)).await {
+            Ok(Ok(token)) => return Some(token),
+            Ok(Err(err)) => {
+                let status = err.status();
+                tracing::warn!(?status, "[plus] game session handoff failed");
+                status.is_some_and(|s| matches!(s, 502..=504))
+                    || matches!(err, PlusError::Reqwest(ref e) if e.is_timeout() || e.is_connect())
+            }
+            Err(_) => {
+                tracing::warn!("[plus] game session handoff timed out");
+                true
+            }
+        };
+        if !transient || attempt == 1 { break; }
+        tokio::time::sleep(Duration::from_millis(350)).await;
     }
+    None
 }
 
 pub(crate) async fn forget_token(account: Uuid) {

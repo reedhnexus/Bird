@@ -20,9 +20,9 @@ use crate::{
 
 const NAVBAR_INTRO_MS: u64 = 460;
 const LOGO_HIDE_NAVBAR_W: f32 = 1100.;
-const NAVBAR_SIDE_PADDING_PX: f32 = 40.;
+const NAVBAR_SIDE_PADDING_PX: f32 = 28.;
 const NAV_LINK_SPACING_PX: f32 = 36.;
-const COMPACT_LOGO_PX: f32 = 42.;
+const COMPACT_LOGO_PX: f32 = 36.;
 
 #[derive(PartialEq)]
 pub struct Navbar;
@@ -67,7 +67,7 @@ impl Component for Navbar {
                         }
                     })
                     .child(navbar_left(show_logo, over_art))
-                    .child(navbar_center(!show_logo))
+                    .child(QuickBar)
                     .child(NavbarRight { over_art }),
             )
             .child(
@@ -130,11 +130,18 @@ struct NavbarLogo {
 
 impl Component for NavbarLogo {
     fn render(&self) -> impl IntoElement {
-        theme::wordmark(150., 32., primary_color(self.over_art))
+        label().text("Bird Client")
+            .font_size(text_size(20.))
+            .font_weight(FontWeight::BOLD)
+            .color(primary_color(self.over_art))
     }
 }
 
-fn navbar_center(is_small: bool) -> impl IntoElement {
+#[derive(PartialEq)]
+pub struct NavigationRail;
+
+impl Component for NavigationRail {
+    fn render(&self) -> impl IntoElement {
     let route = use_route::<Route>();
     let stack = use_home_stack();
     let on_home = home_page_in_view(&route, stack);
@@ -144,15 +151,14 @@ fn navbar_center(is_small: bool) -> impl IntoElement {
     let browse_target = browse_target();
 
     rect()
-        .horizontal()
-        .width(Size::flex(1.0))
-        .main_align(if is_small {
-            Alignment::Start
-        } else {
-            Alignment::Center
-        })
+        .vertical()
+        .width(Size::px(96.))
+        .content(Content::Flex)
+        .height(Size::fill())
+        .padding(Gaps::new(theme::NAVBAR_HEIGHT_PX+12., 4., 18., 4.))
+        .background(theme::colors::page_elevated())
         .cross_align(Alignment::Center)
-        .spacing(if is_small { 12. } else { 4. })
+        .spacing(9.)
         .child(NavLink {
             active: on_home,
             target: NavTarget::Home,
@@ -183,6 +189,42 @@ fn navbar_center(is_small: bool) -> impl IntoElement {
             nav_label: t("birdclient.components.navbar.wardrobe"),
             over_art,
         })
+
+        .child(rect().height(Size::flex(1.)))
+        .child(NavLink {
+            active: matches!(route, Route::SettingsLauncher {} | Route::SettingsAppearance {}),
+            target: NavTarget::Route(Route::SettingsLauncher {}),
+            nav_label: "Settings",
+            over_art,
+        })
+    }
+}
+
+#[derive(PartialEq)]
+struct QuickBar;
+
+impl Component for QuickBar {
+    fn render(&self) -> impl IntoElement {
+        let clusters = settled_or_loading(&use_clusters()).unwrap_or_default();
+        let active = *use_active_cluster_id().read();
+        let current = default_cluster(clusters, active);
+        let mut bar = rect().horizontal().cross_align(Alignment::Center).spacing(6.)
+            .background(theme::colors::page()).corner_radius(rounded(14.)).padding(5.);
+        if let Some(cluster) = current {
+            let cluster_id = cluster.id;
+            for (name,route) in [("Instance",Route::ClusterOverview{cluster_id}),
+                               ("Mods",Route::ClusterMods{cluster_id}),
+                               ("Settings",Route::ClusterSettings{cluster_id})] {
+                bar = bar.child(rect().horizontal().padding(Gaps::new_symmetric(8.,12.))
+                    .background(theme::colors::page_elevated()).corner_radius(rounded(9.))
+                    .cursor(CursorIcon::Pointer)
+                    .on_press(move |_| { let _ = RouterContext::get().push(route.clone()); })
+                    .child(label().text(name).font_size(text_size(12.)).font_weight(FontWeight::SEMI_BOLD)
+                        .color(theme::colors::fg_primary())));
+            }
+        }
+        bar
+    }
 }
 
 /// Falls back active cluster then most recently played then Versions when none exist
@@ -231,7 +273,7 @@ impl Component for NavLink {
         let over_art = self.over_art;
 
         let color = if active {
-            theme::colors::brand()
+            theme::colors::on_brand()
         } else if hovering() || focused().is_focused() {
             primary_color(over_art)
         } else {
@@ -239,20 +281,28 @@ impl Component for NavLink {
         };
 
         let background = if active {
-            theme::colors::brand().with_a(33)
+            theme::colors::brand()
         } else if hovering() || focused().is_focused() {
             theme::colors::ghost_overlay_hover()
         } else {
             Color::TRANSPARENT
         };
 
+        let icon = match &self.target {
+            NavTarget::Home => IconType::Play,
+            NavTarget::Versions => IconType::LayersThree01,
+            NavTarget::Route(Route::Wardrobe {}) => IconType::Users01,
+            NavTarget::Route(Route::Browser {..}) => IconType::Globe01,
+            _ => IconType::Settings02,
+        };
         rect()
-            .horizontal()
+            .vertical()
+            .spacing(5.)
             .main_align(Alignment::Center)
             .cross_align(Alignment::Center)
-            .height(Size::px(36.))
-            .width(Size::px(nav_label.len() as f32 * 10. + 34.))
-            .corner_radius(rounded(18.))
+            .height(Size::px(62.))
+            .width(Size::px(80.))
+            .corner_radius(rounded(10.))
             .background(background)
             .maybe(active, |el| {
                 el.border(
@@ -296,12 +346,13 @@ impl Component for NavLink {
             .on_pointer_over(move |_| hovering.set(true))
             .on_pointer_out(move |_| hovering.set(false))
             .cursor(CursorIcon::Pointer)
+            .child(Icon::new(icon).size(20.).color(color))
             .child(
                 label()
-                    .text(nav_label)
-                    .font_size(text_size(16.))
+                    .text(nav_label).max_lines(1).text_overflow(TextOverflow::Ellipsis)
+                    .font_size(text_size(11.))
                     .font_weight(if active {
-                        FontWeight::MEDIUM
+                        FontWeight::SEMI_BOLD
                     } else {
                         FontWeight::NORMAL
                     })
@@ -327,6 +378,7 @@ impl Component for NavbarRight {
         let has_account = settled_or_loading(&current_account)
             .is_none_or(|account| account.is_some_and(|account| account.is_microsoft()));
 
+        let account_name = try_default_account(&current_account).map(|a| a.username.clone());
         let account_uuid = try_default_account(&current_account)
             .map(|account| account.id.to_string())
             .unwrap_or_else(|| uuid::Uuid::nil().to_string());
@@ -355,6 +407,9 @@ impl Component for NavbarRight {
             .main_align(Alignment::End)
             .cross_align(Alignment::Center)
             .spacing(8.)
+            .maybe_child(account_name.map(|name| label().text(name).max_width(Size::px(110.)).max_lines(1)
+                .text_overflow(TextOverflow::Ellipsis).font_weight(FontWeight::SEMI_BOLD)
+                .font_size(text_size(13.)).color(theme::colors::brand()).into_element()))
             .maybe_child(chat_allowed.then(|| {
                 super::navbar_button(foreground)
                     .tooltip(t("birdclient.components.navbar.social"))

@@ -1,5 +1,5 @@
 mod analytics;
-mod bird_mods;
+pub(crate) mod bird_mods;
 mod error;
 pub mod fabric;
 mod folder_packs;

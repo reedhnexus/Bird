@@ -51,10 +51,29 @@ impl Component for ClusterMods {
             &stale_hashes(&updates),
             ContentType::Mod,
         );
+        {
+            if birdclient_content::bundles::bird_pair_supported(cluster.mc_version.trim(), cluster.mc_loader) {
+                items.retain(|item| ![&item.package_id, &item.name, &item.file_name, &item.cluster_file_name]
+                    .iter().any(|s| birdclient_content::bundles::bird_component(s)));
+                for name in ["BirdPlus", "BirdConfig"] {
+                    let mut row = super::package_manager::make_row(
+                        name.to_ascii_lowercase(), None, birdclient_content::packages::ProviderId::Local,
+                        0, vec![], true, true, false, None, None, name.into(), false, false, false);
+                    row.name = name.into();
+                    row.author = "Bird Client".into();
+                    row.description = "Required • Verified at startup and before Play".into();
+                    row.advanced = true;
+                    row.installed = birdclient_common::paths::cluster_mods_dir(&cluster.folder_name)
+                        .is_ok_and(|dir| dir.join(format!("{}.jar", name.to_ascii_lowercase())).is_file());
+                    row.locked = true;
+                    items.push(row);
+                }
+            }
+        }
         let sources = modpack_sources_map(&sources);
         let skipped: HashSet<&String> = shadowed.copies.values().flatten().collect();
         for item in &mut items {
-            item.locked = bisect.is_some();
+            item.locked |= bisect.is_some();
             item.modpack = item
                 .hash
                 .as_ref()

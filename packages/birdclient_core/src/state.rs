@@ -181,6 +181,16 @@ pub fn run_startup_tasks(state: &Arc<LauncherState>) {
             tokio::spawn(retry_bundle_sync(Arc::clone(&background)));
         }
 
+        let repairs = Arc::clone(&background);
+        tokio::spawn(async move {
+            if let Ok(instances) = repairs.clusters.list().await {
+                for instance in instances {
+                    if let Err(err) = crate::game::bird_mods::provision(&repairs, &instance).await {
+                        tracing::warn!(id=instance.id, %err, "Bird startup repair deferred to Play");
+                    }
+                }
+            }
+        });
         let art = Arc::clone(&background);
         tokio::spawn(async move {
             crate::versions::prefetch_version_art(&art).await;

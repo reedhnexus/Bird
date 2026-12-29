@@ -95,7 +95,7 @@ impl Component for VersionCard {
         } else if hovered || focused {
             0.85
         } else {
-            0.6
+            0.84
         };
 
         let border = if selected || focused {
@@ -150,14 +150,14 @@ impl Component for VersionCard {
                     .background(
                         LinearGradient::new()
                             .angle(0.)
-                            .stop((Color::from_af32rgb(0.1, 11, 16, 19), 0.))
-                            .stop((Color::from_af32rgb(0.6, 11, 16, 19), 55.))
-                            .stop((Color::from_af32rgb(0.95, 11, 16, 19), 100.)),
+                            .stop((Color::from_af32rgb(0.02, 8, 32, 75), 0.))
+                            .stop((Color::from_af32rgb(0.45, 8, 32, 75), 55.))
+                            .stop((Color::from_af32rgb(0.98, 5, 24, 62), 100.)),
                     )
                     .child(
                         label()
                             .text(self.title.clone())
-                            .font_size(text_size(22.))
+                            .font_size(text_size(20.))
                             .font_weight(FontWeight::SEMI_BOLD)
                             .color(Color::WHITE),
                     )
@@ -167,7 +167,7 @@ impl Component for VersionCard {
                             .font_size(text_size(11.))
                             .max_lines(1)
                             .text_overflow(TextOverflow::Ellipsis)
-                            .color(colors::on_media().with_a(150)),
+                            .color(Color::WHITE.with_a(222)),
                     ),
             )
             .maybe_child((self.count > 1).then(|| {
@@ -176,7 +176,7 @@ impl Component for VersionCard {
                     .layer(Layer::Relative(4))
                     .padding(Gaps::new_symmetric(4., 8.))
                     .corner_radius(rounded(6.))
-                    .background(Color::from_af32rgb(0.66, 11, 16, 19))
+                    .background(Color::from_af32rgb(0.92, 17, 78, 194))
                     .child(
                         label()
                             .text(tf(

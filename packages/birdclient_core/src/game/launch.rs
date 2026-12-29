@@ -289,6 +289,17 @@ async fn start(
         format!("Launching {}", existing.name),
     );
 
+    if super::bird_mods::manages_pair(&existing) {
+        super::bird_mods::enroll(state, &existing).await.map_err(|err| crate::LauncherError::Minecraft(err.to_string()))?;
+    }
+    if (existing.kind == birdclient_cluster::ClusterKind::BirdClient || super::bird_mods::manages_pair(&existing))
+        && let Err(err) = state.bundles.ensure_profile(&state.services.content(), existing.mc_version.trim(), existing.mc_loader).await {
+        tracing::warn!(cluster_id, %err, "Using cached Bird bundles");
+        events.notify("Some built-in mods may be unavailable")
+            .body("Check your network and try again to restore missing bundles.")
+            .send();
+    }
+
     if existing.uses_bundles()
         && let Err(err) = crate::clusters::apply_bundle_java_override(
             state,
@@ -327,17 +338,26 @@ async fn start(
             }
         }
     };
-    if cluster.uses_bundles()
+    if (cluster.uses_bundles() || super::bird_mods::manages_pair(&cluster))
         && let Err(err) = birdclient_content::bundles::install_cluster_bundles(
             cluster_id,
             state.bundles.as_ref(),
             Some(&progress),
             &state.services.content(),
-            Some(Instant::now() + bundle_budget.unwrap_or(BUNDLE_APPLY_BUDGET)),
+            if super::bird_mods::manages_pair(&cluster) && bundle_budget.is_none() {
+                None
+            } else {
+                Some(Instant::now() + bundle_budget.unwrap_or(BUNDLE_APPLY_BUDGET))
+            },
         )
         .await
     {
         tracing::warn!(cluster_id, error = %err, "failed to install bundle content");
+        if cluster.kind == birdclient_cluster::ClusterKind::BirdClient {
+            events.notify("Bird could not finish restoring built-in mods")
+                .body("Check your connection and retry. Existing mods are still available.")
+                .send();
+        }
     }
     let cluster = match crate::clusters::auto_update_loader(state, &cluster).await {
         Ok(updated) => updated.unwrap_or(cluster),
@@ -653,14 +673,9 @@ async fn start(
             .send();
     }
 
-    // Check the actual Fabric directory after bundle updates and user hooks.
-    if cluster.kind == birdclient_cluster::ClusterKind::BirdClient {
+    // Check the active mods directory after bundle updates and user hooks.
+    if cluster.kind == birdclient_cluster::ClusterKind::BirdClient || super::bird_mods::manages_pair(&cluster) {
         let version = birdclient_common::version::normalize_mc_version_input(&cluster.mc_version);
-        let pair = super::bird_mods::bird_mods_for(&version)
-            .filter(|_| cluster.mc_loader == GameLoader::Fabric)
-            .ok_or_else(|| crate::LauncherError::Minecraft(
-                "Bird requires a Fabric Bird profile for Minecraft 1.21.11 or 26.4.x. Select a supported version in instance settings.".into()
-            ))?;
         if [Some(custom_args.as_str()), extra_jvm_arg].into_iter().flatten().any(|args| {
             args.contains("fabric.modsFolder") || args.contains("fabric.addMods")
         }) {
@@ -669,12 +684,12 @@ async fn start(
             ));
         }
         let active = if mods_in_cluster { mods_dir } else { cwd.join("mods") };
-        super::bird_mods::install(&active, pair).await.map_err(|err| {
-            crate::LauncherError::Minecraft(format!(
-                "Bird launch stopped: {err:#}\n1. Close Minecraft. In the instance Mods tab disable PolyPlus and OneConfig.\n2. Open {} and move remaining original or conflicting JARs out of mods. Keep BirdPlus and BirdConfig.\n3. Check folder write permissions and press Play again.",
-                active.display()
-            ))
-        })?;
+        let _mods_guard = super::shared_dir::lock_mods_sync(cluster_id).await;
+        super::bird_mods::prepare(&state.services.content(), &active, &version, cluster.mc_loader)
+            .await.map_err(|err| crate::LauncherError::Minecraft(format!(
+                "Bird could not prepare {version} ({}): {err:#}\nMods folder: {}",
+                cluster.mc_loader, active.display()
+            )))?;
     }
 
     drop(launch_slot);
@@ -702,6 +717,16 @@ async fn start(
         command
             .env("POLYPLUS_TOKEN", token)
             .env("POLYPLUS_TOKEN_PROFILE", account.id.to_string());
+    } else if cluster.kind == birdclient_cluster::ClusterKind::BirdClient {
+        if birdclient_polyplus::plus_blocked() {
+            events.notify("Wardrobe and social features are offline")
+                .body("Review Terms & Privacy under launcher settings to manage online services.")
+                .send();
+        } else if account.is_microsoft() {
+            events.notify("PolyPlus could not connect")
+                .body("Minecraft will still launch. Check your connection and relaunch to retry wardrobe access.")
+                .send();
+        }
     }
 
     command

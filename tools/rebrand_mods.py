@@ -114,10 +114,7 @@ mark = svg(
     "100 100",
     "M0 6L43 22L64 48L47 15L72 32L78 28L100 38L83 41L66 63L6 95L35 66L0 82L46 55L29 48Z M77 33L80 34L78 36Z",
 )
-word = svg(
-    "159 19",
-    "M1 0H25Q38 0 32 9Q41 19 25 19H1Z M8 4V7H24Q28 5 24 4Z M8 11V15H25Q30 13 25 11Z M48 0H56V19H48Z M72 0H98Q115 2 103 12L113 19H102L93 13H80V19H72Z M80 4V9H97Q104 6 97 4Z M124 0H145Q159 0 159 10Q159 19 145 19H124Z M132 4V15H144Q151 15 151 10Q151 4 144 4Z",
-)
+word = (ROOT / "tools/brand/oneclient.svg").read_bytes()
 
 
 def build(src, dst):
@@ -132,8 +129,10 @@ def build(src, dst):
             if n == "fabric.mod.json":
                 m = json.loads(d)
                 m["name"] = {"oneconfig": "BirdConfig", "polyplus": "BirdPlus"}[m["id"]]
-                m["description"] = m["name"] + ". " + NOTE
+                m["description"] = m["name"] + " for Bird Client."
                 d = json.dumps(m, indent=2).encode()
+            elif n.startswith("assets/polyplus/startup/") and n.endswith(".png") and Path(n).name.startswith(("mark_", "word_")):
+                d = (ROOT / "tools/brand" / Path(n).name).read_bytes()
             elif n == icon:
                 d = (ROOT / "branding/Bird.png").read_bytes()
             elif n in (

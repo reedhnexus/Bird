@@ -396,6 +396,9 @@ pub async fn install_modpack_instance(
     link_project_details(state, cluster_id, &prepared.artifact_hash).await;
 
     let cluster = state.clusters.get(cluster_id).await?;
+    if let Err(err) = crate::game::bird_mods::provision(state, &cluster).await {
+        tracing::warn!(cluster_id = cluster.id, %err, "Bird installation deferred to Play");
+    }
     Ok(ModpackCluster { cluster, report })
 }
 
@@ -506,6 +509,9 @@ pub async fn update_modpack_cluster(
         .await?;
     restore_missing_icon(state, &cluster).await;
 
+    if let Err(err) = crate::game::bird_mods::provision(state, &cluster).await {
+        tracing::warn!(cluster_id = cluster.id, %err, "Bird installation deferred to Play");
+    }
     Ok(ModpackCluster { cluster, report })
 }
 
@@ -531,6 +537,9 @@ pub async fn repair_modpack_cluster(
     .await?;
     restore_missing_icon(state, &cluster).await;
 
+    if let Err(err) = crate::game::bird_mods::provision(state, &cluster).await {
+        tracing::warn!(cluster_id = cluster.id, %err, "Bird installation deferred to Play");
+    }
     Ok(ModpackCluster { cluster, report })
 }
 

@@ -345,6 +345,10 @@ fn cluster_header(
         .content(Content::Flex)
         .width(Size::fill())
         .min_height(Size::px(HEADER_HEIGHT))
+        .padding(Gaps::new_symmetric(6., 14.))
+        .background(colors::page_elevated())
+        .corner_radius(crate::theme::rounded(14.))
+        .border(crate::ui::border_all_color(1., colors::component_border()))
         .cross_align(Alignment::Center)
         .spacing(12.)
         .child(
@@ -355,8 +359,8 @@ fn cluster_header(
                 .spacing(6.)
                 .child(
                     label()
-                        .text(title)
-                        .font_size(text_size(28.))
+                        .text(title).max_lines(1).text_overflow(TextOverflow::Ellipsis)
+                        .font_size(text_size(22.))
                         .font_weight(FontWeight::BOLD)
                         .color(colors::fg_primary()),
                 )

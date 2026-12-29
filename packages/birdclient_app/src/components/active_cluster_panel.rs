@@ -72,9 +72,8 @@ impl Component for ActiveClusterPanel {
                     label()
                         .text(t("birdclient.components.active_cluster_panel.empty"))
                         .width(Size::fill())
-                        .text_align(TextAlign::Center)
                         .font_size(text_size(24.))
-                        .color(colors::fg_secondary()),
+                        .color(Color::WHITE.with_a(222)),
                 )
                 .child(LobbyHeroChip);
         };
@@ -106,30 +105,31 @@ impl Component for ActiveClusterPanel {
             .opacity(p)
             .child(
                 label()
-                    .text(title)
-                    .text_align(TextAlign::Center)
+                    .text(title).text_align(TextAlign::Center)
                     .width(Size::fill())
                     .max_lines(1)
                     .text_overflow(TextOverflow::Ellipsis)
-                    .font_size(text_size(38.))
+                    .font_size(text_size(36.))
                     .line_height(1.1)
                     .font_weight(FontWeight::BOLD)
-                    .color(colors::fg_primary()),
+                    .color(Color::WHITE),
             )
             .child(
                 label()
-                    .text(subtitle)
-                    .text_align(TextAlign::Center)
+                    .text(subtitle).text_align(TextAlign::Center)
+                    .width(Size::fill())
+                    .max_lines(1)
+                    .text_overflow(TextOverflow::Ellipsis)
                     .font_size(text_size(16.))
                     .font_weight(FontWeight::SEMI_BOLD)
-                    .color(colors::fg_secondary()),
+                    .color(Color::WHITE.with_a(222)),
             )
             .child(
                 rect()
                     .horizontal()
                     .spacing(12.)
                     .cross_align(Alignment::Center)
-                    .margin(Gaps::new(16., 0., 0., 0.))
+                    .margin(Gaps::new(21., 0., 0., 0.))
                     .child(launch_button(
                         cluster_id,
                         dispatch,
@@ -156,7 +156,7 @@ fn launch_button(
         .font_weight(FontWeight::SEMI_BOLD)
         .enabled(enabled)
         .map(tooltip.filter(|_| !enabled), Button::tooltip)
-        .padding(Gaps::new_symmetric(12., 44.))
+        .padding(Gaps::new_symmetric(13., 48.))
         .on_press(move |_| {
             if enabled {
                 dispatch.launch_cluster(cluster_id);
