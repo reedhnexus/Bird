@@ -98,13 +98,7 @@ impl Component for VersionCard {
             0.84
         };
 
-        let border = if selected || focused {
-            border_all_color(2., colors::brand())
-        } else if hovered {
-            border_all_color(1., colors::component_border_hover())
-        } else {
-            border_all_color(1., colors::component_border())
-        };
+        let border = border_all_color(if focused { 2. } else { 0. }, Color::WHITE);
 
         rect()
             .key(self.key)

@@ -436,7 +436,7 @@ fn append_game_logs(
             touched.push(cluster_id);
         }
         let buffer = game.logs.entry(cluster_id).or_default();
-        std::sync::Arc::make_mut(buffer).push(std::sync::Arc::from(line));
+        std::sync::Arc::make_mut(buffer).push(crate::components::display_log_line(&line));
     }
 
     // Trimmed once per batch rather than per line draining the front of the

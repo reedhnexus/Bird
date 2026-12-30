@@ -178,8 +178,8 @@ impl Component for LogConsole {
                 .read()
                 .iter()
                 .filter(|line| floor.is_none_or(|floor| line.level <= floor))
-                .filter(|line| query.is_empty() || line.text.to_lowercase().contains(&query))
-                .map(|line| line.text.clone())
+                .map(|line| crate::components::display_log_line(&line.text))
+                .filter(|line| query.is_empty() || line.to_lowercase().contains(&query))
                 .collect(),
         );
 

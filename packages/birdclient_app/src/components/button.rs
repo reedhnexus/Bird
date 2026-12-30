@@ -52,6 +52,7 @@ pub struct Button {
     enabled: bool,
     focusable: bool,
     a11y_id: Option<AccessibilityId>,
+    launch_green: bool,
     foreground: Option<Color>,
     alt: Option<Box<str>>,
     tooltip: Option<Box<str>>,
@@ -115,6 +116,7 @@ impl Button {
             enabled: true,
             focusable: true,
             a11y_id: None,
+            launch_green: false,
             foreground: None,
             alt: None,
             tooltip: None,
@@ -129,6 +131,12 @@ impl Button {
 
     pub fn variant(mut self, variant: ButtonVariant) -> Self {
         self.variant = variant;
+        self
+    }
+
+    pub fn launch_green(mut self) -> Self {
+        self.launch_green = true;
+        self.foreground = Some(Color::WHITE);
         self
     }
 
@@ -298,6 +306,10 @@ impl Component for Button {
 
         let background = if !enabled() {
             palette.disabled_background
+        } else if self.launch_green {
+            if pressing() { Color::from_rgb(4, 100, 58) }
+            else if hovering() { Color::from_rgb(4, 138, 76) }
+            else { Color::from_rgb(5, 125, 66) }
         } else if pressing() {
             palette.pressed_background
         } else if hovering() {

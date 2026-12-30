@@ -53,10 +53,20 @@ impl QueryCapability for LogContentQuery {
         let path = keys.path.clone();
         let options = ReadOptions {
             level_filter: keys.level,
-            search: keys.search.clone(),
+            search: None,
             max_lines: keys.max_lines,
         };
-        Ok(off_ui(async move { birdclient_core::read_log_at(&path, &options).await }).await?)
+        let query = keys.search.as_deref().unwrap_or_default().trim().to_lowercase();
+        off_ui(async move {
+            let mut lines = birdclient_core::read_log_at(&path, &options).await?;
+            for line in &mut lines {
+                line.text = crate::components::display_log_line(&line.text).to_string();
+            }
+            if !query.is_empty() {
+                lines.retain(|line| line.text.to_lowercase().contains(&query));
+            }
+            Ok::<_, LauncherError>(lines)
+        }).await
     }
 }
 

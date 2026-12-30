@@ -130,6 +130,7 @@ impl Component for ActiveClusterPanel {
                     .spacing(12.)
                     .cross_align(Alignment::Center)
                     .margin(Gaps::new(21., 0., 0., 0.))
+                    .child(rect().width(Size::px(32.)).height(Size::px(1.)))
                     .child(launch_button(
                         cluster_id,
                         dispatch,
@@ -151,19 +152,20 @@ fn launch_button(
     let (label, enabled) = state;
     Button::new()
         .primary()
+        .launch_green()
         .large()
         .font_size(text_size(16.))
         .font_weight(FontWeight::SEMI_BOLD)
         .enabled(enabled)
         .map(tooltip.filter(|_| !enabled), Button::tooltip)
-        .padding(Gaps::new_symmetric(13., 48.))
+        .padding(Gaps::new_symmetric(15., 58.))
         .on_press(move |_| {
             if enabled {
                 dispatch.launch_cluster(cluster_id);
             }
         })
         .child(Icon::new(IconType::Play).size(20.))
-        .text(label)
+        .text(if enabled { "LAUNCH" } else { label })
 }
 
 fn cluster_settings_button(cluster_id: i64) -> impl IntoElement {

@@ -16,7 +16,6 @@ use crate::components::{
 use crate::hooks::{settled_or_loading, use_active_cluster_id, use_clusters};
 use crate::motion::use_animations_enabled;
 use crate::routes::Route;
-use crate::theme;
 use crate::theme::{colors, rounded, text_size};
 use crate::ui::{border_all, border_all_color};
 use crate::utils::sort_clusters_for_home;
@@ -143,7 +142,6 @@ impl PartialEq for ClusterCard {
 impl Component for ClusterCard {
     fn render(&self) -> impl IntoElement {
         let mut active_id = use_active_cluster_id();
-        let active = *active_id.read() == Some(self.cluster.id);
         let mut hovering = use_state(|| false);
         let mut menu = use_state(|| None::<(f32, f32)>);
 
@@ -205,12 +203,12 @@ impl Component for ClusterCard {
                     .corner_radius(rounded(12.))
                     .overflow(Overflow::Clip)
                     .border(
-                        if active || focused {
-                            border_all_color(2., colors::brand())
+                        if focused {
+                            border_all_color(2., Color::WHITE)
                         } else if *hovering.read() {
-                            border_all_color(1., colors::component_border_hover())
+                            border_all_color(1., Color::WHITE.with_a(140))
                         } else {
-                            border_all(1.)
+                            border_all(0.)
                         }
                         .alignment(BorderAlignment::Outer),
                     )
@@ -521,9 +519,9 @@ impl Component for OtherVersionsTile {
             .corner_radius(rounded(12.))
             .border(
                 if focused {
-                    border_all_color(2., colors::brand())
+                    border_all_color(2., Color::WHITE)
                 } else {
-                    border_all(1.)
+                    border_all(0.)
                 }
                 .alignment(BorderAlignment::Outer),
             )

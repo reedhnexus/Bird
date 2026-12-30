@@ -7,7 +7,7 @@ use freya::{
 use crate::theme::{rounded, text_size};
 use crate::{
     Route,
-    components::{Avatar, HomeStack, Icon, IconType, use_home_stack},
+    components::{PlayerModel, HomeStack, Icon, IconType, use_home_stack},
     hooks::{
         settled_or_loading, try_default_account, use_active_cluster_id, use_browser_type,
         use_chat_allowed, use_chat_unread, use_clusters, use_current_account, use_dispatch,
@@ -67,7 +67,6 @@ impl Component for Navbar {
                         }
                     })
                     .child(navbar_left(show_logo, over_art))
-                    .child(QuickBar)
                     .child(NavbarRight { over_art }),
             )
             .child(
@@ -113,15 +112,6 @@ fn primary_color(over_art: bool) -> Color {
     }
 }
 
-fn secondary_color(over_art: bool) -> Color {
-    if over_art {
-        theme::colors::on_art_secondary()
-    } else if theme::colors::is_light() {
-        theme::colors::fg_secondary_pressed()
-    } else {
-        theme::colors::fg_secondary()
-    }
-}
 
 #[derive(PartialEq)]
 struct NavbarLogo {
@@ -200,33 +190,6 @@ impl Component for NavigationRail {
     }
 }
 
-#[derive(PartialEq)]
-struct QuickBar;
-
-impl Component for QuickBar {
-    fn render(&self) -> impl IntoElement {
-        let clusters = settled_or_loading(&use_clusters()).unwrap_or_default();
-        let active = *use_active_cluster_id().read();
-        let current = default_cluster(clusters, active);
-        let mut bar = rect().horizontal().cross_align(Alignment::Center).spacing(6.)
-            .background(theme::colors::page()).corner_radius(rounded(14.)).padding(5.);
-        if let Some(cluster) = current {
-            let cluster_id = cluster.id;
-            for (name,route) in [("Instance",Route::ClusterOverview{cluster_id}),
-                               ("Mods",Route::ClusterMods{cluster_id}),
-                               ("Settings",Route::ClusterSettings{cluster_id})] {
-                bar = bar.child(rect().horizontal().padding(Gaps::new_symmetric(8.,12.))
-                    .background(theme::colors::page_elevated()).corner_radius(rounded(9.))
-                    .cursor(CursorIcon::Pointer)
-                    .on_press(move |_| { let _ = RouterContext::get().push(route.clone()); })
-                    .child(label().text(name).font_size(text_size(12.)).font_weight(FontWeight::SEMI_BOLD)
-                        .color(theme::colors::fg_primary())));
-            }
-        }
-        bar
-    }
-}
-
 /// Falls back active cluster then most recently played then Versions when none exist
 fn browse_target() -> Route {
     let clusters = settled_or_loading(&use_clusters()).unwrap_or_default();
@@ -272,16 +235,9 @@ impl Component for NavLink {
         let nav_label = self.nav_label;
         let over_art = self.over_art;
 
-        let color = if active {
-            theme::colors::on_brand()
-        } else if hovering() || focused().is_focused() {
-            primary_color(over_art)
-        } else {
-            secondary_color(over_art)
-        };
-
+        let color = if active { Color::WHITE } else { primary_color(over_art) };
         let background = if active {
-            theme::colors::brand()
+            Color::from_rgb(13, 91, 197)
         } else if hovering() || focused().is_focused() {
             theme::colors::ghost_overlay_hover()
         } else {
@@ -346,7 +302,7 @@ impl Component for NavLink {
             .on_pointer_over(move |_| hovering.set(true))
             .on_pointer_out(move |_| hovering.set(false))
             .cursor(CursorIcon::Pointer)
-            .child(Icon::new(icon).size(20.).color(color))
+            .child(Icon::new(icon).size(23.).color(color))
             .child(
                 label()
                     .text(nav_label).max_lines(1).text_overflow(TextOverflow::Ellipsis)
@@ -407,9 +363,24 @@ impl Component for NavbarRight {
             .main_align(Alignment::End)
             .cross_align(Alignment::Center)
             .spacing(8.)
-            .maybe_child(account_name.map(|name| label().text(name).max_width(Size::px(110.)).max_lines(1)
-                .text_overflow(TextOverflow::Ellipsis).font_weight(FontWeight::SEMI_BOLD)
-                .font_size(text_size(13.)).color(theme::colors::brand()).into_element()))
+            .child(
+                rect().horizontal().cross_align(Alignment::Center)
+                    .height(Size::px(54.)).spacing(7.)
+                    .padding(Gaps::new_symmetric(0., 14.))
+                    .corner_radius(rounded(12.))
+                    .background(Color::from_rgb(13, 91, 197))
+                    .cursor(CursorIcon::Pointer)
+                    .a11y_role(AccessibilityRole::Button).a11y_focusable(true)
+                    .on_press(open_control_center)
+                    .child(PlayerModel::new(account_uuid).draggable(false)
+                        .width(Size::px(37.)).height(Size::px(52.)))
+                    .child(rect().vertical().main_align(Alignment::Center)
+                        .child(label().text("Playing as").font_size(text_size(11.))
+                            .color(Color::from_rgb(225, 241, 255)))
+                        .child(label().text(account_name.unwrap_or_else(|| "Guest".into()))
+                            .max_width(Size::px(160.)).max_lines(1).text_overflow(TextOverflow::Ellipsis)
+                            .font_weight(FontWeight::BOLD).font_size(text_size(15.)).color(Color::WHITE))),
+            )
             .maybe_child(chat_allowed.then(|| {
                 super::navbar_button(foreground)
                     .tooltip(t("birdclient.components.navbar.social"))
@@ -423,48 +394,11 @@ impl Component for NavbarRight {
                     .child(notification_bell(unread))
                     .on_press(open_notifications),
             )
-            .child(
-                super::navbar_button(foreground)
-                    .overflow(Overflow::None)
-                    .tooltip(t("birdclient.components.navbar.control_center"))
-                    .padding(0.0)
-                    .on_press(open_control_center)
-                    .child(avatar_with_gear(account_uuid)),
-            )
             .child(super::window_controls_with(
                 foreground,
                 super::close_launcher,
             ))
     }
-}
-
-fn avatar_with_gear(uuid: String) -> impl IntoElement {
-    rect()
-        .width(Size::px(28.))
-        .height(Size::px(28.))
-        .center()
-        .child(Avatar::new(uuid).width(Size::px(28.)).height(Size::px(28.)))
-        .child(
-            rect()
-                .position(Position::new_absolute().bottom(-7.).right(-7.))
-                .width(Size::px(16.))
-                .height(Size::px(16.))
-                .corner_radius(rounded(7.))
-                .background(theme::colors::page_elevated())
-                .border(
-                    Border::new()
-                        .fill(theme::colors::component_border())
-                        .width(1.)
-                        .alignment(BorderAlignment::Inner),
-                )
-                .layer(Layer::Relative(3))
-                .center()
-                .child(
-                    Icon::new(IconType::Settings02)
-                        .size(12.)
-                        .color(theme::colors::fg_secondary()),
-                ),
-        )
 }
 
 fn social_icon(unread: bool) -> impl IntoElement {

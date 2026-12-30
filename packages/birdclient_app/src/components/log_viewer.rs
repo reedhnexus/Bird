@@ -718,3 +718,13 @@ mod tests {
         assert_eq!(cache.max_cols(&fresh), 2);
     }
 }
+
+
+/// Apply display names after redaction. Never rewrite the original log or JVM arguments.
+pub fn display_log_line(line: &str) -> Arc<str> {
+    static ALIASES: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(||
+        regex::Regex::new(r"(?i-u)poly[ _-]?plus|one[ _-]?config").unwrap());
+    Arc::from(ALIASES.replace_all(line, |m: &regex::Captures<'_>| {
+        if m[0].starts_with(['p','P']) { "BirdPlus" } else { "BirdConfig" }
+    }).as_ref())
+}
