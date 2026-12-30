@@ -393,6 +393,7 @@ pub async fn install_modpack_instance(
     )
     .await?;
 
+    modpacks::import_disabled_mods(cluster_id, &prepared.manifest, None, &content).await?;
     link_project_details(state, cluster_id, &prepared.artifact_hash).await;
 
     let cluster = state.clusters.get(cluster_id).await?;

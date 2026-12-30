@@ -13,3 +13,7 @@ Back up instances before migration. Startup and Play check the managed pair. Sup
 ## Verification
 
 Try removing BirdPlus or renaming birdconfig.jar to birdconfig.jar.disabled while Minecraft is closed. Play should restore both and preserve unrelated disabled mods. Check for duplicate mod IDs, load a test world, then verify your pack, settings, and friends connection. All builds are unsigned. No account data is included.
+
+## Imported profile settings
+
+Import the original .mrpack into a new instance to read its saved settings. Keep the old instance until you have checked the new one. This update reads Bird and OneClient profile metadata, project overrides, disabled hashes, .jar.disabled entries and per-file disabled flags. Mods explicitly switched off in the profile stay off during bundled mod checks. You can turn them back on in Mods. BirdPlus and BirdConfig remain managed. A pack that omits a mod without recording its state does not tell Bird whether that mod was disabled. Existing imports are not automatically re-imported.

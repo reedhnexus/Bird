@@ -220,7 +220,9 @@ pub enum GameLoader {
     Forge = 1,
     NeoForge = 2,
     Quilt = 3,
+    #[serde(alias = "fabric")]
     Fabric = 4,
+    #[serde(alias = "ornithe")]
     Ornithe = 5,
 }
 

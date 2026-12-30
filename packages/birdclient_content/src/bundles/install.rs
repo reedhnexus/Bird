@@ -580,7 +580,11 @@ async fn clear_reconciler_disables(
     }
 
     let mut cleared = 0u64;
+    let saved = bundle_dao::list_overrides(&ctx.db, cluster_id).await?;
     for package_id in &hidden {
+        if saved.iter().any(|o| o.bundle_name == super::IMPORTED_OFF && o.package_id == *package_id) {
+            continue;
+        }
         cleared += bundle_dao::clear_disabled_overrides(&ctx.db, cluster_id, package_id).await?;
     }
 
@@ -1119,12 +1123,15 @@ pub async fn install_enabled_bundle_files(
         .iter()
         .filter(|file| {
             let package_id = file.kind.package_id();
-            wants_file(
+            // Keep a local copy of an imported disabled mod, without making it playable.
+            let imported_off = all_mods && file.content_type() == birdclient_common::domain::ContentType::Mod &&
+                overrides.iter().any(|o| o.bundle_name == super::IMPORTED_OFF && o.package_id == package_id);
+            (imported_off || wants_file(
                 file,
                 find_override(&overrides, &bundle_name, &package_id)
                     .or_else(|| find_user_suppression(&suppressors, &package_id)),
                 taken || (all_mods && file.content_type() == birdclient_common::domain::ContentType::Mod),
-            ) && find_user_suppression(&overrides, &package_id) != Some(OverrideType::Removed)
+            )) && find_user_suppression(&overrides, &package_id) != Some(OverrideType::Removed)
                 && !present.contains(file)
         })
         .cloned()
@@ -1670,11 +1677,14 @@ pub async fn install_cluster_bundles(
     };
     let accepted = accepted_bundles(cluster_id, ctx).await?;
     let managed = super::bird_pair_supported(cluster.mc_version.trim(), loader);
+    let imported: std::collections::HashSet<_> = bundle_dao::list_overrides(&ctx.db, cluster_id).await?
+        .into_iter().filter(|o| o.bundle_name == super::IMPORTED_OFF && o.override_type == "disabled")
+        .map(|o| o.package_id).collect();
     if managed {
         for archive in &mut archives {
             archive.manifest.files.retain(|f| !super::bird_component(&f.kind.package_id()) && !super::bird_component(&f.path));
             for f in &archive.manifest.files {
-                if super::bird_dependency(&f.path) {
+                if super::bird_dependency(&f.path) && !imported.contains(&f.kind.package_id()) {
                     clear_suppressing_overrides(cluster_id, &f.kind.package_id(), ctx).await?;
                 }
             }
@@ -1683,7 +1693,7 @@ pub async fn install_cluster_bundles(
     let meta = bundles.download_meta(&cluster).await;
     for archive in &archives {
         let taken = takes_bundle(archive, &accepted);
-        let installed = install_enabled_bundle_files(
+        let result = install_enabled_bundle_files(
             archive,
             &archives,
             cluster_id,
@@ -1694,7 +1704,9 @@ pub async fn install_cluster_bundles(
             ctx,
             deadline,
         )
-        .await?;
+        .await;
+        if !imported.is_empty() { apply_imported_disables(cluster_id, ctx).await?; }
+        let installed = result?;
         tracing::info!(
             cluster_id,
             bundle = %archive.manifest.name,
@@ -1702,7 +1714,23 @@ pub async fn install_cluster_bundles(
             "installed bundle files"
         );
     }
-    restore_needed_hidden_libraries(cluster_id, &archives, ctx).await
+    restore_needed_hidden_libraries(cluster_id, &archives, ctx).await?;
+    apply_imported_disables(cluster_id, ctx).await
+}
+
+/// Resolve by package ID as well as hash. A newer bundle can supply a different JAR.
+pub async fn apply_imported_disables(cluster_id: i64, ctx: &ContentCtx) -> ContentResult<()> {
+    let off: std::collections::HashSet<_> = bundle_dao::list_overrides(&ctx.db, cluster_id).await?
+        .into_iter().filter(|o| o.bundle_name == super::IMPORTED_OFF && o.override_type == "disabled")
+        .map(|o| o.package_id).collect();
+    if off.is_empty() { return Ok(()); }
+    for item in PackageStore::list_linked_artifacts(cluster_id, ctx).await? {
+        if item.enabled && item.content_type == birdclient_common::domain::ContentType::Mod &&
+            (off.contains(&item.hash) || item.project_id.as_ref().is_some_and(|id| off.contains(id))) {
+            birdclient_db::dao::artifact::set_enabled_for_hash(&ctx.db, &item.hash, 0, &[cluster_id]).await?;
+        }
+    }
+    Ok(())
 }
 
 #[tracing::instrument(level = "debug", skip(ctx))]
@@ -1770,6 +1798,7 @@ pub async fn on_user_enable_artifact(
     ctx: &ContentCtx,
 ) -> ContentResult<()> {
     for id in override_scope(cluster_id, hash, ctx).await? {
+        bundle_dao::remove_override(&ctx.db, id, super::IMPORTED_OFF, hash).await?;
         let Some(tracked) = bundle_dao::get_bundle_tracked(&ctx.db, id, hash).await? else {
             continue;
         };

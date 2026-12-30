@@ -305,8 +305,12 @@ struct IndexFileOut {
 
 #[tracing::instrument(level = "debug")]
 pub async fn read_cluster_share(path: &Path) -> ContentResult<Option<ClusterShare>> {
-    let Some(bytes) = zip_entry(path, SHARE_ENTRY).await? else {
-        return Ok(None);
+    let bytes = match zip_entry(path, SHARE_ENTRY).await? {
+        Some(bytes) => bytes,
+        None => match zip_entry(path, "oneclient.cluster.json").await? {
+            Some(bytes) => bytes,
+            None => return Ok(None),
+        },
     };
     let share: ClusterShare = serde_json::from_slice(&bytes)?;
     if share.format > SHARE_FORMAT {
@@ -952,11 +956,7 @@ pub async fn install_shared_content(
 ) -> ContentResult<ModpackInstallReport> {
     let _mutation = crate::packages::package_mutation_guard().await;
     let cluster = PackageStore::get_cluster(cluster_id, ctx).await?;
-    let linked_before: HashSet<String> = PackageStore::list_linked_artifacts(cluster_id, ctx)
-        .await?
-        .into_iter()
-        .map(|artifact| artifact.hash)
-        .collect();
+
 
     let mut report = ModpackInstallReport::default();
     let mut downloads = Vec::new();
@@ -1021,7 +1021,7 @@ pub async fn install_shared_content(
 
     for hash in &share.disabled {
         let hash = polyio::normalize_hash(hash);
-        if linked_before.contains(&hash) || !keeps_disabled_locally(&cluster, &hash, ctx).await? {
+        if !keeps_disabled_locally(&cluster, &hash, ctx).await? {
             continue;
         }
         if let Err(err) = PackageStore::set_artifact_enabled_to(cluster_id, &hash, false, ctx).await
@@ -1359,6 +1359,32 @@ mod tests {
         let bytes = serde_json::to_vec(&original).unwrap();
         let parsed: ClusterShare = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(parsed, original);
+    }
+
+    #[tokio::test]
+    async fn profile_archive_recognizes_legacy_metadata() {
+        let dir = polyio::tempdir().await.unwrap();
+        let path = dir.dir_path().join("profile.mrpack");
+        let file = tokio::fs::File::create(&path).await.unwrap();
+        let mut writer = async_zip::tokio::write::ZipFileWriter::with_tokio(file);
+        let mut source = share();
+        source.disabled.push("abc123".into());
+        write_entry(&mut writer, "oneclient.cluster.json", &serde_json::to_vec(&source).unwrap(),
+            async_zip::Compression::Deflate).await.unwrap();
+        writer.close().await.unwrap();
+        assert_eq!(read_cluster_share(&path).await.unwrap(), Some(source));
+    }
+
+    #[test]
+    fn profile_reads_previous_launcher_kind_and_disabled_overrides() {
+        let profile: ClusterShare = serde_json::from_value(serde_json::json!({
+            "format":1, "name":"2S test","kind":"one_client","mc_version":"1.21.11",
+            "mc_loader":"fabric", "disabled":["abcd"],
+            "overrides":[{"bundle":"Performance","package_id":"siXFh9dn","state":"disabled"}]
+        })).unwrap();
+        assert_eq!(profile.kind, ClusterKind::BirdClient);
+        assert_eq!(profile.overrides[0].override_type(), Some(OverrideType::Disabled));
+        assert_eq!(profile.disabled, ["abcd"]);
     }
 
     #[test]

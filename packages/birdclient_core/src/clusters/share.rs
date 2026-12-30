@@ -749,6 +749,7 @@ pub(super) async fn install_shared_instance(
         &content,
     )
     .await?;
+    modpacks::import_disabled_mods(cluster_id, &shared.manifest, Some(share), &content).await?;
     report.installed += extra.installed;
     report.failed.extend(extra.failed);
     report.blocked.extend(extra.blocked);

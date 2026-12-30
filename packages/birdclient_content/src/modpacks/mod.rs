@@ -399,3 +399,44 @@ mod tests {
         );
     }
 }
+
+/// Import once, independently of the version-specific JAR name. Subsequent
+/// edits in the Mods page use the normal override removal path.
+pub async fn import_disabled_mods(
+    cluster_id: i64,
+    manifest: &ModpackManifest,
+    share: Option<&ClusterShare>,
+    ctx: &crate::ContentCtx,
+) -> crate::error::ContentResult<()> {
+    use birdclient_db::models::OverrideType;
+    use birdclient_db::dao::cluster_bundle;
+    use crate::bundles::{apply_imported_disables, bird_component, IMPORTED_OFF};
+    let mut off = std::collections::HashSet::<String>::new();
+    let mut hashes = std::collections::HashSet::<String>::new();
+    if let Some(profile) = share {
+        for row in &profile.overrides {
+            if row.override_type() == Some(OverrideType::Disabled) {
+                off.insert(row.package_id.clone());
+            }
+        }
+        hashes.extend(profile.disabled.iter().map(|hash| polyio::normalize_hash(hash)));
+    }
+    for file in &manifest.contents.files {
+        if file.content_type() != birdclient_common::domain::ContentType::Mod { continue; }
+        let id = file.kind.package_id();
+        if manifest.contents.optional.contains(&id) || hashes.remove(file_sha1(file)) {
+            off.insert(id);
+        }
+    }
+    for link in crate::packages::PackageStore::list_linked_artifacts(cluster_id, ctx).await? {
+        if link.content_type == birdclient_common::domain::ContentType::Mod &&
+            let Some(id) = link.project_id && hashes.remove(&link.hash) {
+            off.insert(id);
+        }
+    }
+    off.extend(hashes);
+    let rows: Vec<_> = off.into_iter().filter(|id| !bird_component(id))
+        .map(|id| (IMPORTED_OFF.to_owned(),id,OverrideType::Disabled)).collect();
+    cluster_bundle::save_overrides(&ctx.db, cluster_id, &rows).await?;
+    apply_imported_disables(cluster_id,ctx).await
+}

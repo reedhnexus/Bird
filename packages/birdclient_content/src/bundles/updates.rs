@@ -1913,6 +1913,41 @@ mod tests {
         (ctx, events, rx)
     }
 
+    #[tokio::test]
+    async fn profile_disable_is_local_and_survives_repair_until_manual_enable() {
+        use birdclient_db::{dao::{cluster, artifact, cluster_bundle},models::NewCluster};
+        let dir = polyio::tempdir().await.unwrap();
+        let (ctx, _events, _rx) = test_ctx(dir.dir_path()).await;
+        let db = &ctx.db;
+        let hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        let jar = "fix-keyboard-on-linux-1.0.2.jar";
+        artifact::insert_artifact(db,hash,ContentType::Mod as i64,jar,jar,Some(1)).await.unwrap();
+        artifact::upsert_provider_release(db,ProviderId::Modrinth as i64,"siXFh9dn","v2",hash,
+            "Fix Keyboard on Linux","1.0.2",None,"[]","[]").await.unwrap();
+        let mut ids = Vec::new();
+        for name in ["2S fixture","untouched"] {
+            let c = cluster::insert(db,&NewCluster {
+                name, folder_name:name, mc_version:"1.21.11", mc_loader:GameLoader::Fabric as i64,
+                mc_loader_version:None, setting_profile_name:None,stage:0,kind:0,user_created:1,
+                description:None,tags:"[]",cover_path:None,
+            }).await.unwrap();
+            artifact::link_cluster_artifact(db,c.id,hash,jar).await.unwrap();
+            ids.push(c.id);
+        }
+        let id = ids[0];
+        cluster_bundle::save_override(db,id,crate::bundles::IMPORTED_OFF,"siXFh9dn",OverrideType::Disabled).await.unwrap();
+        for _ in 0..2 {
+            artifact::set_enabled_for_hash(db,hash,1,&[id]).await.unwrap();
+            crate::bundles::apply_imported_disables(id,&ctx).await.unwrap();
+            assert_eq!(artifact::get_cluster_artifact(db,id,hash).await.unwrap().unwrap().enabled,0);
+        }
+        assert_eq!(artifact::get_cluster_artifact(db,ids[1],hash).await.unwrap().unwrap().enabled,1);
+        cluster_bundle::clear_suppressing_overrides(db,id,"siXFh9dn").await.unwrap();
+        artifact::set_enabled_for_hash(db,hash,1,&[id]).await.unwrap();
+        crate::bundles::apply_imported_disables(id,&ctx).await.unwrap();
+        assert_eq!(artifact::get_cluster_artifact(db,id,hash).await.unwrap().unwrap().enabled,1);
+    }
+
     fn unreachable_file() -> BundleFile {
         BundleFile {
             enabled: true,

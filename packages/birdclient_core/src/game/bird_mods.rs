@@ -557,7 +557,12 @@ pub(crate) async fn enroll(state: &crate::state::LauncherState, cluster: &crate:
     if !cluster.uses_bundles() {
         birdclient_db::dao::cluster::set_takes_bundles(db, cluster.id).await?;
     }
+    let off = birdclient_db::dao::cluster_bundle::list_overrides(db, cluster.id).await?;
     for row in birdclient_db::dao::cluster_bundle::list_bundle_tracked(db, cluster.id).await? {
+        if off.iter().any(|o| o.bundle_name == birdclient_content::bundles::IMPORTED_OFF &&
+            (row.package_id.as_ref() == Some(&o.package_id) || row.hash == o.package_id)) {
+            continue;
+        }
         if row.enabled == 0 && birdclient_content::bundles::bird_dependency(&row.cluster_file_name)
             && !birdclient_content::bundles::bird_component(&row.cluster_file_name) {
             birdclient_db::dao::artifact::set_enabled_for_hash(db, &row.hash, 1, &[cluster.id]).await?;

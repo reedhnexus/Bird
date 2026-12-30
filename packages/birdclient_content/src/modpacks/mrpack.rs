@@ -35,6 +35,10 @@ struct MrpackManifest {
 
 #[derive(Deserialize)]
 struct MrpackFileEntry {
+    #[serde(default)]
+    enabled: Option<bool>,
+    #[serde(default)]
+    disabled: bool,
     path: String,
     hashes: MrpackHashes,
     #[serde(default)]
@@ -112,7 +116,7 @@ pub(super) fn parse(bytes: &[u8]) -> ContentResult<ModpackManifest> {
                     },
                 );
             }
-            if entry.optional() || switched_off {
+            if entry.optional() || switched_off || entry.disabled || entry.enabled == Some(false) {
                 contents.optional.insert(kind.package_id());
             }
             contents.files.push(BundleFile {
@@ -191,6 +195,21 @@ mod tests {
             "dependencies": dependencies,
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn profile_disables_survive_filename_normalization() {
+        for (suffix, enabled, disabled) in [(".disabled",true,false),("",false,false),("",true,true),("",true,false)] {
+            let bytes = index(serde_json::json!([{
+                "path": format!("mods/fix-keyboard-on-linux.jar{suffix}"),
+                "enabled": enabled, "disabled": disabled,
+                "hashes":{"sha1":"aaaa"},
+                "downloads":["https://cdn.modrinth.com/data/siXFh9dn/versions/example/fix-keyboard-on-linux.jar"]
+            }]),serde_json::json!({"minecraft":"1.21.11","fabric-loader":"0.18.0"}));
+            let pack = parse(&bytes).unwrap();
+            assert_eq!(pack.contents.files[0].path,"mods/fix-keyboard-on-linux.jar");
+            assert_eq!(pack.contents.optional.contains("siXFh9dn"),!suffix.is_empty() || !enabled || disabled);
+        }
     }
 
     #[test]
