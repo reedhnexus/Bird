@@ -7,6 +7,7 @@ import re
 import struct
 from pathlib import Path
 from rebrand_mods import cp, mark, label
+from bird_badge import BADGE, badge_class
 
 BRAND = Path(__file__).resolve().parent / 'brand'
 WATERMARK = 'org/polyfrost/polyplus/client/gui/ClientWatermark.class'
@@ -73,6 +74,7 @@ def replacements(src):
         out[nested] = stream.getvalue()
         return out
     out[WATERMARK] = watermark(src.read(WATERMARK))
+    out[BADGE] = badge_class(src.read(BADGE))
     for file in ['logo.svg','footer-logo.svg']:
         out['assets/polyplus/mainmenu/'+file] = mark
     out['assets/polyplus/brand/oneclient.svg'] = (BRAND/'oneclient.svg').read_bytes()
